@@ -47,3 +47,20 @@ class EnvironmentReport(BaseModel):
     current: HourlyAnalysis | None
     hourly: list[HourlyAnalysis]
     warnings: list[str]
+
+
+class ErrorDetail(BaseModel):
+    """Inner part of the API error body: a machine code and a message."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    """API error body: {"error": {"code": ..., "message": ...}}."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    error: ErrorDetail
