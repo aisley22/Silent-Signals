@@ -1,5 +1,7 @@
-
-requests
-pandas
-python-dotenv
-pytest
+# Runtime dependencies.
+# Lower bounds only, chosen to stay compatible with FastAPI using Pydantic v2.
+# NOTE: compatibility in a clean installation has not been verified yet.
+requests>=2.27        # HTTP client; JSONDecodeError is a ValueError from 2.27
+pydantic>=2.0         # report models (v2 API)
+fastapi>=0.100        # first release supporting Pydantic v2; used in Phase B
+uvicorn>=0.23         # ASGI server for Phase B
