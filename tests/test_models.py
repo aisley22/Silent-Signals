@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from app import data_fetcher
 from app.errors import FetchTimeoutError
-from app.models import EnvironmentReport, HourlyAnalysis
+from app.models import ErrorDetail, ErrorResponse, EnvironmentReport, HourlyAnalysis
 from app.pipeline import get_environment_report
 from app.recommendations import AQI_RECOMMENDATIONS
 
@@ -166,3 +166,45 @@ def test_core_module_does_not_use_models_or_web_libs(name):
 
 def test_models_module_does_not_use_fastapi():
     assert "fastapi" not in (APP_DIR / "models.py").read_text(encoding="utf-8")
+
+
+def error_body(**overrides):
+    data = {"error": {"code": "invalid_input", "message": "Bad latitude."}}
+    data.update(overrides)
+    return data
+
+
+def test_valid_error_response_round_trips():
+    data = error_body()
+    parsed = ErrorResponse.model_validate(data)
+    assert parsed.error.code == "invalid_input"
+    assert parsed.model_dump() == data
+
+
+@pytest.mark.parametrize("missing", ["code", "message"])
+def test_error_detail_missing_field_rejected(missing):
+    inner = {"code": "x", "message": "y"}
+    del inner[missing]
+    with pytest.raises(ValidationError):
+        ErrorResponse.model_validate({"error": inner})
+
+
+def test_error_response_missing_error_rejected():
+    with pytest.raises(ValidationError):
+        ErrorResponse.model_validate({})
+
+
+def test_error_extra_field_rejected_at_both_levels():
+    with pytest.raises(ValidationError):
+        ErrorResponse.model_validate(error_body(extra=1))
+    with pytest.raises(ValidationError):
+        ErrorResponse.model_validate(
+            {"error": {"code": "x", "message": "y", "extra": 1}}
+        )
+
+
+@pytest.mark.parametrize("bad", [None, 5])
+def test_error_code_wrong_type_rejected(bad):
+    # Pydantic v2 does not coerce int to str in lax mode.
+    with pytest.raises(ValidationError):
+        ErrorDetail.model_validate({"code": bad, "message": "y"})
