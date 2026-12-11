@@ -158,3 +158,164 @@ def test_invalid_coordinates_make_no_request(monkeypatch, fetch, lat, lon):
         fetch(lat, lon)
 
     assert fake.calls == []
+
+
+# ---------------------------------------------------------------------------
+# Task 4.2: error reasons, settings overrides, defaults, config errors
+# ---------------------------------------------------------------------------
+
+from app.errors import ConfigurationError  # noqa: E402
+
+URL_VARS = {
+    data_fetcher.fetch_air_quality: "SILENT_SIGNALS_AIR_QUALITY_URL",
+    data_fetcher.fetch_weather: "SILENT_SIGNALS_WEATHER_URL",
+}
+
+
+@only_fetch
+def test_http_error_includes_reason(monkeypatch, fetch):
+    reason = "Cannot initialize WeatherVariable from invalid String value foo."
+    fake = install(
+        monkeypatch,
+        FakeResponse({"error": True, "reason": reason}, status_code=400),
+    )
+
+    with pytest.raises(FetchHTTPError) as info:
+        fetch(1, 2)
+
+    err = info.value
+    url = fake.calls[0][0]
+    assert err.reason == reason
+    assert err.status_code == 400
+    assert str(err).endswith(f": {reason}")
+    assert "400" in str(err) and url in str(err)
+    assert isinstance(err.__cause__, requests.exceptions.HTTPError)
+
+
+@only_fetch
+def test_http_error_reason_truncated_to_200(monkeypatch, fetch):
+    install(
+        monkeypatch,
+        FakeResponse({"reason": "x" * 500}, status_code=400),
+    )
+
+    with pytest.raises(FetchHTTPError) as info:
+        fetch(1, 2)
+
+    assert info.value.reason == "x" * 200
+
+
+@only_fetch
+@pytest.mark.parametrize(
+    "payload",
+    [{}, [1, 2], "oops", {"reason": 5}, {"reason": None}],
+)
+def test_http_error_without_usable_reason(monkeypatch, fetch, payload):
+    fake = install(monkeypatch, FakeResponse(payload, status_code=500))
+
+    with pytest.raises(FetchHTTPError) as info:
+        fetch(1, 2)
+
+    assert info.value.reason is None
+    assert info.value.status_code == 500
+    assert str(info.value) == (
+        f"Request to {fake.calls[0][0]} failed with HTTP status 500"
+    )
+
+
+@only_fetch
+def test_http_error_non_json_body(monkeypatch, fetch):
+    fake = install(
+        monkeypatch,
+        FakeResponse(status_code=502, json_error=ValueError("not json")),
+    )
+
+    with pytest.raises(FetchHTTPError) as info:
+        fetch(1, 2)
+
+    assert info.value.reason is None
+    assert str(info.value) == (
+        f"Request to {fake.calls[0][0]} failed with HTTP status 502"
+    )
+
+
+@only_fetch
+def test_url_override_applies_only_to_its_endpoint(monkeypatch, fetch):
+    monkeypatch.setenv(URL_VARS[fetch], "http://example.test/custom")
+    fake = install(monkeypatch, FakeResponse({"hourly": {}}))
+
+    fetch(1, 2)
+
+    assert fake.calls[0][0] == "http://example.test/custom"
+
+
+def test_url_override_leaves_other_endpoint_unaffected(monkeypatch):
+    monkeypatch.setenv("SILENT_SIGNALS_AIR_QUALITY_URL", "https://aq.test/x")
+    fake = install(monkeypatch, FakeResponse({"hourly": {}}))
+
+    data_fetcher.fetch_air_quality(1, 2)
+    data_fetcher.fetch_weather(1, 2)
+
+    assert fake.calls[0][0] == "https://aq.test/x"
+    assert fake.calls[1][0] == data_fetcher.WEATHER_URL
+
+
+@only_fetch
+def test_timeout_and_forecast_days_overrides(monkeypatch, fetch):
+    monkeypatch.setenv("SILENT_SIGNALS_TIMEOUT_SECONDS", "5")
+    monkeypatch.setenv("SILENT_SIGNALS_FORECAST_DAYS", "3")
+    fake = install(monkeypatch, FakeResponse({"hourly": {}}))
+
+    fetch(1, 2)
+
+    kwargs = fake.calls[0][1]
+    assert kwargs["timeout"] == 5
+    assert kwargs["params"]["forecast_days"] == 3
+
+
+@fetchers
+def test_defaults_without_env(monkeypatch, fetch, url, fields):
+    fake = install(monkeypatch, FakeResponse({"hourly": {}}))
+
+    fetch(1, 2)
+
+    called_url, kwargs = fake.calls[0]
+    assert called_url == url
+    assert kwargs["timeout"] == 20
+    assert kwargs["params"]["forecast_days"] == 1
+    assert kwargs["params"]["timezone"] == "auto"
+
+
+BAD_ENV = [
+    ("SILENT_SIGNALS_TIMEOUT_SECONDS", "abc"),
+    ("SILENT_SIGNALS_FORECAST_DAYS", "9"),
+    ("SILENT_SIGNALS_AIR_QUALITY_URL", "ftp://x"),
+    ("SILENT_SIGNALS_WEATHER_URL", "ftp://x"),
+]
+
+
+@only_fetch
+@pytest.mark.parametrize("var,value", BAD_ENV)
+def test_invalid_config_raises_without_request(monkeypatch, fetch, var, value):
+    monkeypatch.setenv(var, value)
+    fake = install(monkeypatch, FakeResponse({"hourly": {}}))
+    try:
+        fetch(1, 2)
+    except ConfigurationError as exc:
+        assert not isinstance(exc, DataFetchError)
+    else:
+        # Only the endpoint-specific URL variable may be ignored by the other fetcher.
+        assert var in URL_VARS.values() and var != URL_VARS[fetch]
+        return
+    assert fake.calls == []
+
+
+@only_fetch
+def test_coordinates_validated_before_settings(monkeypatch, fetch):
+    monkeypatch.setenv("SILENT_SIGNALS_TIMEOUT_SECONDS", "abc")
+    fake = install(monkeypatch, FakeResponse({"hourly": {}}))
+
+    with pytest.raises(InvalidCoordinatesError):
+        fetch(95, 0)
+
+    assert fake.calls == []

@@ -76,3 +76,29 @@ def test_all_sources_default_lists_not_shared():
     b = AllSourcesUnavailableError("y")
     a.errors.append(DataFetchError("z"))
     assert b.errors == []
+
+
+def test_configuration_error_hierarchy():
+    from app.errors import ConfigurationError
+
+    assert issubclass(ConfigurationError, SilentSignalsError)
+    assert issubclass(ConfigurationError, ValueError)
+    assert not issubclass(ConfigurationError, DataFetchError)
+
+
+def test_http_error_reason_defaults_to_none():
+    assert FetchHTTPError("boom").reason is None
+
+
+def test_http_error_reason_by_keyword():
+    error = FetchHTTPError("boom", status_code=404, reason="Not Found")
+    assert error.reason == "Not Found"
+    assert error.status_code == 404
+    assert str(error) == "boom"
+
+
+def test_http_error_positional_status_code():
+    error = FetchHTTPError("m", 500)
+    assert error.status_code == 500
+    assert error.reason is None
+    assert str(error) == "m"
