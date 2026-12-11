@@ -1,25 +1,15 @@
-
-import math
+from app.validation import validate_aqi
 
 
 def classify_aqi(aqi):
     """
     Classify an AQI value using US AQI categories.
+    Invalid or unavailable readings return "Unknown".
     """
 
+    aqi = validate_aqi(aqi)
+
     if aqi is None:
-        return "Unknown"
-
-    try:
-        aqi = float(aqi)
-    except (ValueError, TypeError):
-        return "Unknown"
-
-    # Handle NaN and infinite values
-    if not math.isfinite(aqi):
-        return "Unknown"
-
-    if aqi < 0 or aqi > 500:
         return "Unknown"
 
     if aqi <= 50:
