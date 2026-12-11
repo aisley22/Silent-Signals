@@ -1,0 +1,97 @@
+scenario_id,scenario_description,data_type,us_aqi,temperature_2m,uv_index,expected_aqi_category
+S109,Missing air quality reading,synthetic,,28.0,6.0,Unknown
+S110,Missing air quality reading,synthetic,,29.0,7.0,Unknown
+S041,Combined environmental conditions,synthetic,125.0,26.0,1.0,Unhealthy for Sensitive Groups
+S100,Combined environmental conditions,synthetic,201.0,12.0,0.0,Very Unhealthy
+S112,Missing temperature reading,synthetic,85.0,,4.0,Moderate
+S106,Missing air quality reading,synthetic,,25.0,3.0,Unknown
+S058,Combined environmental conditions,synthetic,101.0,12.0,0.0,Unhealthy for Sensitive Groups
+S056,Combined environmental conditions,synthetic,75.0,26.0,5.0,Moderate
+S052,Combined environmental conditions,synthetic,0.0,12.0,3.0,Good
+S071,Combined environmental conditions,synthetic,25.0,26.0,9.0,Good
+S022,Combined environmental conditions,synthetic,101.0,12.0,9.0,Unhealthy for Sensitive Groups
+S021,Combined environmental conditions,synthetic,100.0,36.0,5.0,Moderate
+S067,Combined environmental conditions,synthetic,301.0,12.0,7.0,Hazardous
+S089,Combined environmental conditions,synthetic,25.0,26.0,11.0,Good
+S057,Combined environmental conditions,synthetic,100.0,36.0,9.0,Moderate
+S086,Combined environmental conditions,synthetic,350.0,26.0,0.0,Hazardous
+S054,Combined environmental conditions,synthetic,50.0,36.0,11.0,Good
+S105,Combined environmental conditions,synthetic,500.0,36.0,5.0,Hazardous
+S061,Combined environmental conditions,synthetic,151.0,12.0,11.0,Unhealthy
+S101,Combined environmental conditions,synthetic,250.0,26.0,3.0,Very Unhealthy
+S073,Combined environmental conditions,synthetic,51.0,12.0,3.0,Moderate
+S077,Combined environmental conditions,synthetic,125.0,26.0,5.0,Unhealthy for Sensitive Groups
+S104,Combined environmental conditions,synthetic,350.0,26.0,1.0,Hazardous
+S008,Upper boundary of unhealthy for sensitive groups,synthetic,150.0,34.0,7.0,Unhealthy for Sensitive Groups
+S065,Combined environmental conditions,synthetic,250.0,26.0,0.0,Very Unhealthy
+S018,Combined environmental conditions,synthetic,50.0,36.0,7.0,Good
+S020,Combined environmental conditions,synthetic,75.0,26.0,1.0,Moderate
+S036,Combined environmental conditions,synthetic,50.0,36.0,9.0,Good
+S045,Combined environmental conditions,synthetic,200.0,36.0,3.0,Unhealthy
+S026,Combined environmental conditions,synthetic,175.0,26.0,11.0,Unhealthy
+S050,Combined environmental conditions,synthetic,350.0,26.0,9.0,Hazardous
+S076,Combined environmental conditions,synthetic,101.0,12.0,1.0,Unhealthy for Sensitive Groups
+S118,Missing UV reading,synthetic,150.0,30.0,,Unhealthy for Sensitive Groups
+S111,Missing temperature reading,synthetic,35.0,,4.0,Good
+S037,Combined environmental conditions,synthetic,51.0,12.0,0.0,Moderate
+S114,Missing temperature reading,synthetic,175.0,,4.0,Unhealthy
+S074,Combined environmental conditions,synthetic,75.0,26.0,7.0,Moderate
+S085,Combined environmental conditions,synthetic,301.0,12.0,9.0,Hazardous
+S063,Combined environmental conditions,synthetic,200.0,36.0,5.0,Unhealthy
+S092,Combined environmental conditions,synthetic,75.0,26.0,9.0,Moderate
+S053,Combined environmental conditions,synthetic,25.0,26.0,7.0,Good
+S083,Combined environmental conditions,synthetic,250.0,26.0,1.0,Very Unhealthy
+S032,Combined environmental conditions,synthetic,350.0,26.0,7.0,Hazardous
+S087,Combined environmental conditions,synthetic,500.0,36.0,3.0,Hazardous
+S108,Missing air quality reading,synthetic,,27.0,5.0,Unknown
+S069,Combined environmental conditions,synthetic,500.0,36.0,1.0,Hazardous
+S120,Missing UV reading,synthetic,300.0,30.0,,Very Unhealthy
+S088,Combined environmental conditions,synthetic,0.0,12.0,7.0,Good
+S051,Combined environmental conditions,synthetic,500.0,36.0,0.0,Hazardous
+S072,Combined environmental conditions,synthetic,50.0,36.0,0.0,Good
+S103,Combined environmental conditions,synthetic,301.0,12.0,11.0,Hazardous
+S117,Missing UV reading,synthetic,100.0,30.0,,Moderate
+S116,Missing UV reading,synthetic,50.0,30.0,,Good
+S078,Combined environmental conditions,synthetic,150.0,36.0,9.0,Unhealthy for Sensitive Groups
+S016,Combined environmental conditions,synthetic,0.0,12.0,0.0,Good
+S024,Combined environmental conditions,synthetic,150.0,36.0,3.0,Unhealthy for Sensitive Groups
+S005,Upper boundary of moderate air quality,synthetic,100.0,32.0,6.0,Moderate
+S084,Combined environmental conditions,synthetic,300.0,36.0,5.0,Very Unhealthy
+S079,Combined environmental conditions,synthetic,151.0,12.0,0.0,Unhealthy
+S047,Combined environmental conditions,synthetic,250.0,26.0,11.0,Very Unhealthy
+S119,Missing UV reading,synthetic,200.0,30.0,,Unhealthy
+S075,Combined environmental conditions,synthetic,100.0,36.0,11.0,Moderate
+S098,Combined environmental conditions,synthetic,175.0,26.0,5.0,Unhealthy
+S113,Missing temperature reading,synthetic,125.0,,4.0,Unhealthy for Sensitive Groups
+S027,Combined environmental conditions,synthetic,200.0,36.0,1.0,Unhealthy
+S095,Combined environmental conditions,synthetic,125.0,26.0,7.0,Unhealthy for Sensitive Groups
+S042,Combined environmental conditions,synthetic,150.0,36.0,5.0,Unhealthy for Sensitive Groups
+S066,Combined environmental conditions,synthetic,300.0,36.0,3.0,Very Unhealthy
+S040,Combined environmental conditions,synthetic,101.0,12.0,11.0,Unhealthy for Sensitive Groups
+S038,Combined environmental conditions,synthetic,75.0,26.0,3.0,Moderate
+S062,Combined environmental conditions,synthetic,175.0,26.0,1.0,Unhealthy
+S025,Combined environmental conditions,synthetic,151.0,12.0,7.0,Unhealthy
+S029,Combined environmental conditions,synthetic,250.0,26.0,9.0,Very Unhealthy
+S044,Combined environmental conditions,synthetic,175.0,26.0,0.0,Unhealthy
+S019,Combined environmental conditions,synthetic,51.0,12.0,11.0,Moderate
+S030,Combined environmental conditions,synthetic,300.0,36.0,0.0,Very Unhealthy
+S081,Combined environmental conditions,synthetic,200.0,36.0,7.0,Unhealthy
+S060,Combined environmental conditions,synthetic,150.0,36.0,7.0,Unhealthy for Sensitive Groups
+S064,Combined environmental conditions,synthetic,201.0,12.0,9.0,Very Unhealthy
+S055,Combined environmental conditions,synthetic,51.0,12.0,1.0,Moderate
+S039,Combined environmental conditions,synthetic,100.0,36.0,7.0,Moderate
+S090,Combined environmental conditions,synthetic,50.0,36.0,1.0,Good
+S011,Upper boundary of unhealthy air quality,synthetic,200.0,35.0,6.0,Unhealthy
+S068,Combined environmental conditions,synthetic,350.0,26.0,11.0,Hazardous
+S017,Combined environmental conditions,synthetic,25.0,26.0,3.0,Good
+S033,Combined environmental conditions,synthetic,500.0,36.0,11.0,Hazardous
+S028,Combined environmental conditions,synthetic,201.0,12.0,5.0,Very Unhealthy
+S059,Combined environmental conditions,synthetic,125.0,26.0,3.0,Unhealthy for Sensitive Groups
+S115,Missing temperature reading,synthetic,250.0,,4.0,Very Unhealthy
+S102,Combined environmental conditions,synthetic,300.0,36.0,7.0,Very Unhealthy
+S031,Combined environmental conditions,synthetic,301.0,12.0,3.0,Hazardous
+S043,Combined environmental conditions,synthetic,151.0,12.0,9.0,Unhealthy
+S023,Combined environmental conditions,synthetic,125.0,26.0,0.0,Unhealthy for Sensitive Groups
+S035,Combined environmental conditions,synthetic,25.0,26.0,5.0,Good
+S048,Combined environmental conditions,synthetic,300.0,36.0,1.0,Very Unhealthy
+S080,Combined environmental conditions,synthetic,175.0,26.0,3.0,Unhealthy

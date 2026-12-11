@@ -1,0 +1,17 @@
+
+scenario_id,scenario_description,data_type,us_aqi,temperature_2m,uv_index,expected_aqi_category
+S001,Clean air and comfortable weather,synthetic,35,25,3,Good
+S002,Upper boundary of good air quality,synthetic,50,28,4,Good
+S003,Beginning of moderate air quality,synthetic,51,27,3,Moderate
+S004,Moderate pollution,synthetic,85,30,5,Moderate
+S005,Upper boundary of moderate air quality,synthetic,100,32,6,Moderate
+S006,Beginning of unhealthy for sensitive groups,synthetic,101,29,4,Unhealthy for Sensitive Groups
+S007,High pollution and high UV,synthetic,148,31,8,Unhealthy for Sensitive Groups
+S008,Upper boundary of unhealthy for sensitive groups,synthetic,150,34,7,Unhealthy for Sensitive Groups
+S009,Beginning of unhealthy air quality,synthetic,151,30,5,Unhealthy
+S010,Unhealthy air and extreme heat,synthetic,175,39,9,Unhealthy
+S011,Upper boundary of unhealthy air quality,synthetic,200,35,6,Unhealthy
+S012,Beginning of very unhealthy air quality,synthetic,201,33,7,Very Unhealthy
+S013,Very unhealthy air and extreme heat,synthetic,250,40,10,Very Unhealthy
+S014,Beginning of hazardous air quality,synthetic,301,36,8,Hazardous
+S015,Upper AQI range,synthetic,500,38,11,Hazardous

@@ -1,0 +1,25 @@
+scenario_id,scenario_description,data_type,us_aqi,temperature_2m,uv_index,expected_aqi_category
+S093,Combined environmental conditions,synthetic,100.0,36.0,0.0,Moderate
+S096,Combined environmental conditions,synthetic,150.0,36.0,11.0,Unhealthy for Sensitive Groups
+S001,Clean air and comfortable weather,synthetic,35.0,25.0,3.0,Good
+S007,High pollution and high UV,synthetic,148.0,31.0,8.0,Unhealthy for Sensitive Groups
+S009,Beginning of unhealthy air quality,synthetic,151.0,30.0,5.0,Unhealthy
+S091,Combined environmental conditions,synthetic,51.0,12.0,5.0,Moderate
+S097,Combined environmental conditions,synthetic,151.0,12.0,1.0,Unhealthy
+S034,Combined environmental conditions,synthetic,0.0,12.0,1.0,Good
+S046,Combined environmental conditions,synthetic,201.0,12.0,7.0,Very Unhealthy
+S015,Upper AQI range,synthetic,500.0,38.0,11.0,Hazardous
+S070,Combined environmental conditions,synthetic,0.0,12.0,5.0,Good
+S099,Combined environmental conditions,synthetic,200.0,36.0,9.0,Unhealthy
+S006,Beginning of unhealthy for sensitive groups,synthetic,101.0,29.0,4.0,Unhealthy for Sensitive Groups
+S002,Upper boundary of good air quality,synthetic,50.0,28.0,4.0,Good
+S014,Beginning of hazardous air quality,synthetic,301.0,36.0,8.0,Hazardous
+S082,Combined environmental conditions,synthetic,201.0,12.0,11.0,Very Unhealthy
+S094,Combined environmental conditions,synthetic,101.0,12.0,3.0,Unhealthy for Sensitive Groups
+S012,Beginning of very unhealthy air quality,synthetic,201.0,33.0,7.0,Very Unhealthy
+S013,Very unhealthy air and extreme heat,synthetic,250.0,40.0,10.0,Very Unhealthy
+S003,Beginning of moderate air quality,synthetic,51.0,27.0,3.0,Moderate
+S004,Moderate pollution,synthetic,85.0,30.0,5.0,Moderate
+S010,Unhealthy air and extreme heat,synthetic,175.0,39.0,9.0,Unhealthy
+S107,Missing air quality reading,synthetic,,26.0,4.0,Unknown
+S049,Combined environmental conditions,synthetic,301.0,12.0,5.0,Hazardous
