@@ -1,0 +1,10 @@
+# Development and test dependencies. Same lower-bound note as requirements.txt:
+# compatibility in a clean installation has not been verified yet.
+-r requirements.txt
+
+# Tests
+pytest>=7             # needed for the pythonpath option in pytest.ini
+httpx>=0.24           # required by FastAPI's TestClient in Phase B
+
+# Dataset scripts (app/dataset_generator.py, app/split_dataset.py)
+pandas
