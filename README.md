@@ -26,7 +26,7 @@ The report is available through a small HTTP API built with FastAPI.
 
 ## Setup
 
-Python 3.11 and Python 3.12 are supported. The offline test suite passes on both (3.11.9 and 3.12.10), run locally; CI will re-check both versions once the workflow has run. From the repository root (a virtual environment is recommended):
+Python 3.11 and Python 3.12 are supported. The offline test suite passes on both locally (3.11.9 and 3.12.10) and in CI on GitHub Actions (see [Continuous integration](#continuous-integration)). From the repository root (a virtual environment is recommended):
 
 ```
 pip install -r requirements.txt
@@ -38,7 +38,7 @@ This installs what is needed to run the server. To run the tests or the dataset 
 pip install -r requirements-dev.txt
 ```
 
-Note: the dependency versions in both files are lower bounds only. They have not yet been verified in a clean installation. The Python 3.12.10 run used the newest compatible versions resolved by pip (fastapi 0.168.0, starlette 1.10.0, pydantic 2.14.4, requests 2.34.2, pytest 9.2.0, httpx 0.29.0), not the lower bounds.
+Note: the dependency versions in both files are lower bounds. The CI job `lowest-bounds` installs the exact lower-bound versions listed in `constraints-lowest.txt` into a clean environment and runs the offline tests on Python 3.11. It passes (see [Continuous integration](#continuous-integration)). One bound is stricter than the requirements files say: FastAPI 0.100.0 excludes Pydantic 2.0.0 and 2.0.1, so that job uses Pydantic 2.0.2, while `requirements.txt` still says `pydantic>=2.0`. The local Python 3.12.10 run used the newest compatible versions resolved by pip (fastapi 0.168.0, starlette 1.10.0, pydantic 2.14.4, requests 2.34.2, pytest 9.2.0, httpx 0.29.0), not the lower bounds, and the regular CI jobs also resolve the newest versions.
 
 ## Run the tests
 
@@ -262,10 +262,12 @@ docker run --rm -p 8000:8000 -e SILENT_SIGNALS_TIMEOUT_SECONDS=30 silent-signals
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It has two jobs:
 
-- `test`: installs `requirements-dev.txt` and runs the offline tests on Python 3.11 and 3.12.
-- `lowest-bounds`: runs the tests on Python 3.11 with the lowest allowed dependency versions (`constraints-lowest.txt`). It is non-blocking (`continue-on-error`).
+- `test`: installs `requirements-dev.txt` and runs the offline tests (`python -m pytest -rs`) on Python 3.11 and on Python 3.12. It is a matrix of two jobs: `test (3.11)` and `test (3.12)`.
+- `lowest-bounds`: runs the same tests on Python 3.11 with the lowest allowed dependency versions (`constraints-lowest.txt`). It is non-blocking (`continue-on-error`).
 
-It has not run yet, so the results of both jobs are unknown. No job runs the live tests.
+The workflow has run on pull request #3 and on the push to `main` that merged it. All three checks passed: `test (3.11)`, `test (3.12)` and `lowest-bounds`. The first `lowest-bounds` run failed, because `constraints-lowest.txt` pinned Pydantic 2.0.0, which FastAPI 0.100.0 excludes. The pin was changed to 2.0.2, and the job then passed.
+
+No job runs the live tests: the workflow sets `RUN_LIVE_TESTS` to `0` and has no live job. The workflow does not build the Docker image.
 
 ## Project layout
 
@@ -294,7 +296,7 @@ tests/                  Offline tests, plus the opt-in live tests
   fixtures/             Saved Open-Meteo responses, golden report, contract snapshot
 Dockerfile              Image for the API (not yet built)
 .dockerignore           Files kept out of the Docker build
-.github/workflows/ci.yml  CI workflow (not yet run)
+.github/workflows/ci.yml  CI workflow (tests on Python 3.11 and 3.12, lowest-bounds job)
 constraints-lowest.txt  Lowest dependency versions, used by one CI job
 pytest.ini              pytest settings and markers
 requirements.txt        Runtime dependencies
