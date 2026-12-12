@@ -236,6 +236,8 @@ uvicorn app.api:app --reload
 
 ## Running in production
 
+These steps describe how the service is run. They are not a claim that it is ready for production use: see [PROJECT_STATUS.md](PROJECT_STATUS.md) for what has and has not been verified.
+
 Run without `--reload`:
 
 ```
@@ -251,12 +253,19 @@ uvicorn app.api:app --host 0.0.0.0 --port 8000
 
 A `Dockerfile` exists. It uses `python:3.12-slim` by default through the build argument `PYTHON_VERSION` (Python 3.11 stays selectable with `--build-arg PYTHON_VERSION=3.11`). The image runs as a non-root user, has a health check on `/health`, and contains no secrets and no `SILENT_SIGNALS_*` values. `.dockerignore` keeps tests, data, git files and `.env` files out of the build.
 
-Not yet verified: the image has not been built yet. The commands below are what the Dockerfile is written for:
+The commands to build and run it:
 
 ```
 docker build -t silent-signals .
 docker run --rm -p 8000:8000 -e SILENT_SIGNALS_TIMEOUT_SECONDS=30 silent-signals
 ```
+
+Verified once, locally (2026-12-12, Docker Desktop on Windows, `main` at `f3bda4b`). The full results are in [PROJECT_STATUS.md](PROJECT_STATUS.md#docker-image-verification). In short:
+
+- The image built from this `Dockerfile`. Base image: `python:3.12-slim` resolved to `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016` (Python 3.12.16). The built image had the digest `sha256:a875659b21b45e8a96264a90401978cd1545a07f0673d2474d45bed7594e7754`. It was removed after the check, and a rebuild can differ, because `pip` resolves the newest dependency versions at build time.
+- The container ran as the non-root user `appuser` (uid 999) and Docker reported it as `healthy`. `/health` returned 200, and the checked error cases (`invalid_coordinates`, `invalid_request`, `not_found`, `method_not_allowed`) returned the documented statuses. Starting it with an invalid `SILENT_SIGNALS_TIMEOUT_SECONDS` stopped it with exit code 3 and an error that names the variable.
+- Not verified: `/report` with valid coordinates through the container, publishing the image to a registry, TLS, load testing and authentication.
+- That build also showed that `.dockerignore` did not exclude nested `__pycache__` folders, so stale `.pyc` files from a local working tree were copied into the image. A fix is proposed in a separate pull request (branch `fix/dockerignore-nested-pycache`).
 
 ### Continuous integration
 
@@ -265,7 +274,7 @@ docker run --rm -p 8000:8000 -e SILENT_SIGNALS_TIMEOUT_SECONDS=30 silent-signals
 - `test`: installs `requirements-dev.txt` and runs the offline tests (`python -m pytest -rs`) on Python 3.11 and on Python 3.12. It is a matrix of two jobs: `test (3.11)` and `test (3.12)`.
 - `lowest-bounds`: runs the same tests on Python 3.11 with the lowest allowed dependency versions (`constraints-lowest.txt`). It is non-blocking (`continue-on-error`).
 
-The workflow has run on pull request #3 and on the push to `main` that merged it. All three checks passed: `test (3.11)`, `test (3.12)` and `lowest-bounds`. The first `lowest-bounds` run failed, because `constraints-lowest.txt` pinned Pydantic 2.0.0, which FastAPI 0.100.0 excludes. The pin was changed to 2.0.2, and the job then passed.
+The workflow has run seven times so far: twice on pull request #3, once each on pull requests #4 and #5, and once for each of the three merges into `main`. In the latest run on `main` (run #7, commit `f3bda4b`), all three checks passed: `test (3.11)`, `test (3.12)` and `lowest-bounds`. The first `lowest-bounds` run failed, because `constraints-lowest.txt` pinned Pydantic 2.0.0, which FastAPI 0.100.0 excludes. The pin was changed to 2.0.2, and the job has passed in every later run.
 
 No job runs the live tests: the workflow sets `RUN_LIVE_TESTS` to `0` and has no live job. The workflow does not build the Docker image.
 
@@ -294,7 +303,7 @@ tests/                  Offline tests, plus the opt-in live tests
   http_fakes.py         Fake requests.get that returns saved responses
   live_support.py       Helpers for the live tests (budget, failure labels)
   fixtures/             Saved Open-Meteo responses, golden report, contract snapshot
-Dockerfile              Image for the API (not yet built)
+Dockerfile              Image for the API (built and run once locally, see Docker)
 .dockerignore           Files kept out of the Docker build
 .github/workflows/ci.yml  CI workflow (tests on Python 3.11 and 3.12, lowest-bounds job)
 constraints-lowest.txt  Lowest dependency versions, used by one CI job
@@ -309,3 +318,4 @@ requirements-dev.txt    Runtime plus test dependencies
 - There is no caching or rate limiting. Each `/report` request makes two requests to Open-Meteo (weather and air quality).
 - All data comes from Open-Meteo. Check Open-Meteo's terms of use for your use case.
 - The API has no versioning.
+- The project has not been declared ready for production use. The checks that have not been done (for example registry deployment, TLS, load testing and authentication) are listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#not-verified).
