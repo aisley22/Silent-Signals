@@ -11,9 +11,22 @@ Silent Signals takes a latitude and longitude, fetches weather and air-quality d
 
 The report is available through a small HTTP API built with FastAPI.
 
+## Contents
+
+- [Setup](#setup)
+- [Run the tests](#run-the-tests)
+- [Run the server](#run-the-server)
+- [Endpoints](#endpoints)
+- [Errors](#errors)
+- [Logging](#logging)
+- [Configuration](#configuration)
+- [Running in production](#running-in-production)
+- [Project layout](#project-layout)
+- [Notes and limitations](#notes-and-limitations)
+
 ## Setup
 
-You need Python 3.11 or newer. From the repository root (a virtual environment is recommended):
+Python 3.11 and Python 3.12 are supported. The offline test suite passes on both (3.11.9 and 3.12.10), run locally; CI will re-check both versions once the workflow has run. From the repository root (a virtual environment is recommended):
 
 ```
 pip install -r requirements.txt
@@ -25,7 +38,7 @@ This installs what is needed to run the server. To run the tests or the dataset 
 pip install -r requirements-dev.txt
 ```
 
-Note: the dependency versions in both files are lower bounds only. They have not yet been verified in a clean installation.
+Note: the dependency versions in both files are lower bounds only. They have not yet been verified in a clean installation. The Python 3.12.10 run used the newest compatible versions resolved by pip (fastapi 0.168.0, starlette 1.10.0, pydantic 2.14.4, requests 2.34.2, pytest 9.2.0, httpx 0.29.0), not the lower bounds.
 
 ## Run the tests
 
@@ -35,7 +48,65 @@ From the repository root:
 python -m pytest
 ```
 
-or just `pytest`. The tests run offline and need no network access. The live test (see [Live test](#live-test)) is skipped by default.
+or just `pytest`. The tests run offline and need no network access. The live tests (see [Live tests](#live-tests)) are skipped by default.
+
+### Network guard
+
+Every ordinary test runs under a network guard (`tests/network_guard.py`, installed automatically by `tests/conftest.py`):
+
+- A test cannot reach any non-loopback address with `requests`, `httpx`, `urllib3`, `http.client`, `urllib` or raw sockets. Connections to `localhost` (127.0.0.0/8, `::1`) still work, so tests can start a local server.
+- A blocked attempt fails the test, even if the application caught the error. The test then reports which client tried to reach which host.
+- Limit: clients built on C extensions with their own sockets (for example `grpcio` or `pyzmq`) cannot be blocked by Python-level patching. The project imports none of them, and `tests/test_no_unguarded_clients.py` scans the imports and fails if a new network client appears.
+- Tests marked `live` are not guarded (see below).
+
+### Test inventory
+
+| Test file | What it fakes | Real network |
+| --- | --- | --- |
+| `test_classifier.py`, `test_data_processor.py`, `test_environment_engine.py`, `test_errors.py`, `test_recommendations.py`, `test_validation.py`, `test_config.py` | Nothing. Pure unit tests (`test_config.py` sets environment variables). | no |
+| `test_data_fetcher.py` | `requests.get` is replaced by a fake. | no |
+| `test_pipeline.py`, `test_models.py` | The fetch functions in `app/data_fetcher.py` are replaced. | no |
+| `test_api.py`, `test_api_errors.py`, `test_api_logging.py`, `test_api_startup.py` | The pipeline function is replaced. `test_api.py` and `test_api_startup.py` also make `requests.get` fail if it is called. | no |
+| `test_api_flow.py`, `test_api_integration.py`, `test_integration_http.py` | Only `requests.get` (through `tests/http_fakes.py`, which returns the saved responses in `tests/fixtures/`). `test_api_flow.py` and `test_api_integration.py` also wrap the pipeline function to fix the clock. | no |
+| `test_api_golden.py` | Same as above: `requests.get` with the saved responses, fixed clock. Compares the golden report and the contract snapshot. | no |
+| `test_network_guard.py` | Nothing is faked. Uses a small HTTP server on 127.0.0.1 and unroutable or reserved targets, which the guard blocks before any DNS or socket work. | no |
+| `test_no_unguarded_clients.py` | Nothing. Scans the imports of `app/` and `tests/`. | no |
+| `test_live_support.py` | Tests the live helpers (`tests/live_support.py`) with a fake `real_get`. | no |
+| `test_live_smoke.py`, `test_live_api.py` | Nothing. They call the real Open-Meteo API. | only with `RUN_LIVE_TESTS=1` |
+
+Helper files (not tests): `conftest.py` (shared setup, network guard, live skip), `http_fakes.py` (fake `requests.get`), `network_guard.py`, `live_support.py`.
+
+The only live tests are `tests/test_live_smoke.py` and `tests/test_live_api.py`.
+
+### Live tests
+
+The live tests call the real Open-Meteo API. They are skipped unless `RUN_LIVE_TESTS=1` is set. PowerShell:
+
+```powershell
+$env:RUN_LIVE_TESTS = "1"; pytest -m live
+```
+
+- Budget: at most four Open-Meteo requests per run (two from `test_live_smoke.py` and two from `test_live_api.py`, which sends one `/report` request that makes two upstream calls). The code refuses to make a fifth call.
+- There are no retries.
+- Each outcome carries one of two labels:
+  - `INFRASTRUCTURE FAILURE`: the test is skipped. Cause: a connection error, a timeout, or HTTP 429, 502, 503 or 504 from Open-Meteo.
+  - `APPLICATION FAILURE`: the test fails. Cause: any other error, an unexpected response structure, or a bug in the API.
+- The live tests are never run in CI.
+
+### Golden report and contract snapshot
+
+`tests/test_api_golden.py` compares the application with two saved files in `tests/fixtures/`:
+
+- `report_golden.json` protects the content of the `/report` response (values, categories, recommendation texts, warnings).
+- `contract_snapshot.json` protects the API contract (paths, status codes, parameters, model names, field names, error codes).
+
+After a deliberate change of the report content or the API contract, regenerate them (PowerShell) and review the `git diff` before you commit:
+
+```powershell
+$env:UPDATE_SNAPSHOTS = "1"; pytest tests/test_api_golden.py; Remove-Item Env:UPDATE_SNAPSHOTS
+```
+
+Details are in [tests/fixtures/README.md](tests/fixtures/README.md). Do not edit the two files by hand.
 
 ## Run the server
 
@@ -45,13 +116,13 @@ From the repository root:
 uvicorn app.api:app --reload
 ```
 
-The server listens on `http://127.0.0.1:8000` by default. Interactive documentation is at `http://127.0.0.1:8000/docs`, and the OpenAPI schema is at `http://127.0.0.1:8000/openapi.json`.
+The server listens on `http://127.0.0.1:8000` by default. Interactive documentation is at `http://127.0.0.1:8000/docs`, and the OpenAPI schema is at `http://127.0.0.1:8000/openapi.json`. `--reload` is for development only (see [Running in production](#running-in-production)).
 
 ## Endpoints
 
 ### `GET /health`
 
-Returns `{"status": "ok"}`. It does not call Open-Meteo.
+Returns `{"status": "ok"}`. It does not call Open-Meteo and does not read the settings.
 
 ### `GET /report`
 
@@ -102,7 +173,7 @@ Notes on the response:
 
 ## Errors
 
-Every error uses the same JSON shape:
+Every error response uses the same JSON shape, including unknown paths and wrong methods:
 
 ```json
 {
@@ -120,11 +191,32 @@ Every error uses the same JSON shape:
 | `upstream_timeout` | 504 | Both data services timed out. |
 | `upstream_unavailable` | 502 | Both data services failed (not only by timeout). |
 | `upstream_error` | 502 | A data service returned an unusable response. |
-| `configuration_error` | 500 | A `SILENT_SIGNALS_*` environment variable has an invalid value. |
+| `configuration_error` | 500 | A `SILENT_SIGNALS_*` environment variable has an invalid value. The message is the fixed text "The server is not configured correctly." |
+| `not_found` | 404 | The path does not exist. The message is the fixed text "Not Found". |
+| `method_not_allowed` | 405 | The path exists but not for this HTTP method. The message is "Method Not Allowed", and the `Allow` header is kept. |
+| `http_error` | varies | Any other HTTP error raised by the framework. The status is the original one, and the message is the standard text for that status. |
+| `internal_error` | 500 | An unexpected error. The message is the fixed text "An internal error occurred." |
+
+Error messages never contain stack traces or internal details such as exception text or upstream URLs. Details go to the server log (see [Logging](#logging)).
+
+## Logging
+
+The application does not configure logging. Handlers and levels are set by the server (for example `uvicorn --log-level`). The application logger is named `silent_signals.api`.
+
+Each failure is logged exactly once:
+
+- Configuration errors, upstream errors and response-model mismatches are logged by the application at ERROR level, with the traceback.
+- Unexpected exceptions are not logged by the application's error handler. The server logs them (uvicorn prints the traceback).
+- A report with warnings is logged at WARNING level, with the list of warnings.
+- Client errors (invalid input, unknown paths) and clean reports are not logged by the application.
+
+If no logging is configured, WARNING and ERROR records from the application appear on stderr through Python's last-resort handler. INFO records are not shown.
+
+If a `SILENT_SIGNALS_*` setting is invalid, the server does not start. The startup traceback names the variable.
 
 ## Configuration
 
-Settings are read from environment variables on each request. All are optional.
+Settings are read from environment variables. All are optional. The request path reads them on each request, and the server also reads them once at startup (see [Running in production](#running-in-production)).
 
 | Variable | Default | Allowed values |
 | --- | --- | --- |
@@ -133,7 +225,7 @@ Settings are read from environment variables on each request. All are optional.
 | `SILENT_SIGNALS_TIMEOUT_SECONDS` | `20` | number greater than 0 |
 | `SILENT_SIGNALS_FORECAST_DAYS` | `1` | whole number from 1 to 7 |
 
-An empty value counts as unset. An invalid value causes a `configuration_error` response.
+An empty value counts as unset. An invalid value stops the server at startup, and causes a `configuration_error` response if it becomes invalid while the server runs.
 
 PowerShell example (set the variable before starting the server):
 
@@ -142,21 +234,44 @@ $env:SILENT_SIGNALS_TIMEOUT_SECONDS = "30"
 uvicorn app.api:app --reload
 ```
 
-## Live test
+## Running in production
 
-One test makes real requests to the Open-Meteo API. It is opt-in and skipped unless `RUN_LIVE_TESTS=1` is set. It calls the report pipeline directly, not the HTTP server.
+Run without `--reload`:
 
-PowerShell:
-
-```powershell
-$env:RUN_LIVE_TESTS = "1"; pytest -m live
 ```
+uvicorn app.api:app --host 0.0.0.0 --port 8000
+```
+
+- Workers: you can start several worker processes, for example `--workers 4`. Each worker makes its own requests to Open-Meteo. There is no shared cache.
+- Environment variables: set the four `SILENT_SIGNALS_*` variables (see [Configuration](#configuration)) in the process environment. No `.env` file is read.
+- Startup validation: the settings are checked once when the server starts. An invalid value stops the startup. `/health` is a liveness check only: it does not read the settings and does not call Open-Meteo.
+- Latency: one `/report` request makes two Open-Meteo requests, one after the other. The worst case is about twice `SILENT_SIGNALS_TIMEOUT_SECONDS` (40 seconds with the default of 20). A reverse proxy in front of the server needs a timeout longer than that.
+
+### Docker
+
+A `Dockerfile` exists. It uses `python:3.12-slim` by default through the build argument `PYTHON_VERSION` (Python 3.11 stays selectable with `--build-arg PYTHON_VERSION=3.11`). The image runs as a non-root user, has a health check on `/health`, and contains no secrets and no `SILENT_SIGNALS_*` values. `.dockerignore` keeps tests, data, git files and `.env` files out of the build.
+
+Not yet verified: the image has not been built yet. The commands below are what the Dockerfile is written for:
+
+```
+docker build -t silent-signals .
+docker run --rm -p 8000:8000 -e SILENT_SIGNALS_TIMEOUT_SECONDS=30 silent-signals
+```
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It has two jobs:
+
+- `test`: installs `requirements-dev.txt` and runs the offline tests on Python 3.11 and 3.12.
+- `lowest-bounds`: runs the tests on Python 3.11 with the lowest allowed dependency versions (`constraints-lowest.txt`). It is non-blocking (`continue-on-error`).
+
+It has not run yet, so the results of both jobs are unknown. No job runs the live tests.
 
 ## Project layout
 
 ```
 app/
-  api.py                FastAPI app: routes and error handlers
+  api.py                FastAPI app: routes, error handlers, startup check
   pipeline.py           Runs the flow: fetch, normalize, analyze
   data_fetcher.py       Requests to Open-Meteo
   data_processor.py     Normalizes the raw responses into hourly records
@@ -171,12 +286,24 @@ app/
   dataset_generator.py  Offline tooling: builds the scenario dataset
   split_dataset.py      Offline tooling: splits the dataset
 data/                   CSV files used by the dataset scripts
-tests/                  Offline tests, plus the opt-in live test
-  fixtures/             Saved Open-Meteo responses used by the tests
+tests/                  Offline tests, plus the opt-in live tests
+  conftest.py           Shared setup: network guard, live-test skip
+  network_guard.py      The network guard
+  http_fakes.py         Fake requests.get that returns saved responses
+  live_support.py       Helpers for the live tests (budget, failure labels)
+  fixtures/             Saved Open-Meteo responses, golden report, contract snapshot
+Dockerfile              Image for the API (not yet built)
+.dockerignore           Files kept out of the Docker build
+.github/workflows/ci.yml  CI workflow (not yet run)
+constraints-lowest.txt  Lowest dependency versions, used by one CI job
+pytest.ini              pytest settings and markers
+requirements.txt        Runtime dependencies
+requirements-dev.txt    Runtime plus test dependencies
 ```
 
 ## Notes and limitations
 
 - The API has no authentication and no CORS configuration.
 - There is no caching or rate limiting. Each `/report` request makes two requests to Open-Meteo (weather and air quality).
-- All data comes from Open-Meteo.
+- All data comes from Open-Meteo. Check Open-Meteo's terms of use for your use case.
+- The API has no versioning.
