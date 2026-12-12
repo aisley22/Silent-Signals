@@ -182,7 +182,7 @@ Startup validation inside the container: `docker run --rm --network none -e SILE
 
 Cleanup: only the verification container and the `silent-signals:verify` image were removed. The base image layers, the build cache and the unrelated containers and images on the machine were not touched.
 
-Finding: `.dockerignore` listed `__pycache__` and `*.pyc` without `**/`, so they matched only at the context root and the nested `app/__pycache__` of the local working tree was copied into the image. A clean checkout, such as CI, has no such folder. A fix (`**/__pycache__` and `**/*.pyc`) was checked separately: in a test context with caches at three depths and a stray `.pyc`, the old patterns copied 7 entries into the image and the new patterns copied none, while real sources were still included. The fix is in the separate branch `fix/dockerignore-nested-pycache`. At the time of writing, `main` does not include it.
+Finding: `.dockerignore` listed `__pycache__` and `*.pyc` without `**/`, so they matched only at the context root and the nested `app/__pycache__` of the local working tree was copied into the image. A clean checkout, such as CI, has no such folder. A fix (`**/__pycache__` and `**/*.pyc`) was checked separately: in a test context with caches at three depths and a stray `.pyc`, the old patterns copied 7 entries into the image and the new patterns copied none, while real sources were still included. Pull request #6 (merge commit `319c451`) merged this `.dockerignore` correction into `main`. The image check above was done before the fix.
 
 ### Repository state
 
@@ -221,7 +221,7 @@ Configuration and repository:
 
 - `requirements.txt` says `pydantic>=2.0`, but FastAPI 0.100.0 excludes Pydantic 2.0.0 and 2.0.1. The effective lowest working version is 2.0.2.
 - Dependency bounds are lower bounds only. There is no lock file, so a Docker build resolves the newest versions at that time.
-- `.dockerignore` on `main` does not exclude nested `__pycache__` folders. A fix is in the separate branch `fix/dockerignore-nested-pycache`.
+- Resolved: `main` now excludes nested `__pycache__` directories and `.pyc` files from the Docker build context with the recursive patterns `**/__pycache__` and `**/*.pyc` (PR #6, `319c451`).
 - Two commit messages on `main` (`8f79239`, `6132eef`) start with an invisible byte-order mark. Removing it would need a history rewrite of `main` and is not planned.
 - There is no `.gitattributes`. With `core.autocrlf=true` on the development machine, some working files use CRLF locally while the committed files use LF.
 

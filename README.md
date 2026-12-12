@@ -265,7 +265,7 @@ Verified once, locally (2026-12-12, Docker Desktop on Windows, `main` at `f3bda4
 - The image built from this `Dockerfile`. Base image: `python:3.12-slim` resolved to `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016` (Python 3.12.16). The built image had the digest `sha256:a875659b21b45e8a96264a90401978cd1545a07f0673d2474d45bed7594e7754`. It was removed after the check, and a rebuild can differ, because `pip` resolves the newest dependency versions at build time.
 - The container ran as the non-root user `appuser` (uid 999) and Docker reported it as `healthy`. `/health` returned 200, and the checked error cases (`invalid_coordinates`, `invalid_request`, `not_found`, `method_not_allowed`) returned the documented statuses. Starting it with an invalid `SILENT_SIGNALS_TIMEOUT_SECONDS` stopped it with exit code 3 and an error that names the variable.
 - Not verified: `/report` with valid coordinates through the container, publishing the image to a registry, TLS, load testing and authentication.
-- That build also showed that `.dockerignore` did not exclude nested `__pycache__` folders, so stale `.pyc` files from a local working tree were copied into the image. A fix is proposed in a separate pull request (branch `fix/dockerignore-nested-pycache`).
+- That build, made before the fix, also showed that `.dockerignore` did not exclude nested `__pycache__` folders, so stale `.pyc` files from a local working tree were copied into the image. Pull request #6 (merge commit `319c451`) fixed this on `main`: `.dockerignore` now uses `**/__pycache__` and `**/*.pyc`. The image check described above was done before that fix.
 
 ### Continuous integration
 
