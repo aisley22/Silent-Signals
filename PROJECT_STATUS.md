@@ -3,18 +3,21 @@
 Status of Silent Signals after Phases A, B and C. Everything below was checked against the repository, the test runs and the GitHub Actions results listed in [Verification](#verification). Items that were not run or not verified are listed in [Not verified](#not-verified) and [Outstanding limitations](#outstanding-limitations).
 
 - Date of this snapshot: 2026-12-12
-- Baseline: `main` at `d555361` (merge of PR #4), clean working tree, identical to `origin/main`
+- Baseline: `main` at `f3bda4b` (merge of PR #5, which added this file), identical to `origin/main`
+- Verification results were added on 2026-12-12: the offline suite re-run on `f3bda4b`, CI runs #6 and #7, and a one-time local Docker build and run (see [Docker image verification](#docker-image-verification))
 - How to run and use the project: see [README.md](README.md)
 
 ## Summary
 
 | Area | State |
 | --- | --- |
-| Offline test suite | 731 passed, 8 skipped, 0 failed (local run on `main`) |
-| CI (GitHub Actions) | `test (3.11)`, `test (3.12)` and `lowest-bounds` all pass on `main` (run #5) |
+| Offline test suite | 731 passed, 8 skipped, 0 failed (local run on `main` at `f3bda4b`) |
+| Python versions | 3.11.9 and 3.12.10 locally, 3.11 and 3.12 in CI. The Docker image uses Python 3.12.16 |
+| CI (GitHub Actions) | `test (3.11)`, `test (3.12)` and `lowest-bounds` all pass on `main` (run #7, `f3bda4b`) |
 | Live API tests | Opt-in. Written, never run |
-| Docker image | `Dockerfile` exists. Never built or tested |
+| Docker image | Built and run once locally (2026-12-12). Its health, non-root user, safe endpoint checks and startup validation passed. Never pushed to a registry. `/report` with valid coordinates was not sent through it |
 | Golden report | Covers only "Good" air-quality hours |
+| Production readiness | Not claimed. See [Not verified](#not-verified) |
 
 ## Milestones
 
@@ -24,6 +27,7 @@ Status of Silent Signals after Phases A, B and C. Everything below was checked a
 | B | #2 `feat/fastapi-api` | `bb1b823` | FastAPI application with `/health` and `/report`, API error models, API tests, README |
 | C | #3 `feat/e2e-integration-readiness` | `bc34cc2` | Network guard for tests, consistent error responses, startup configuration check, real-endpoint flow tests, golden report and contract snapshot, live tests with failure classification, Dockerfile, CI workflow, README update |
 | (docs) | #4 `docs/readme-verified-ci` | `d555361` | README updated to the verified CI state |
+| (docs) | #5 `docs/project-status` | `f3bda4b` | This status document |
 
 ### Phase A (PR #1)
 
@@ -121,7 +125,7 @@ Four optional environment variables, with defaults: `SILENT_SIGNALS_AIR_QUALITY_
 
 ### Offline test suite
 
-Run on `main` at `d555361`, Python 3.11.9, `RUN_LIVE_TESTS` not set:
+Run on `main` at `f3bda4b` (the code is identical to `d555361`; only this document was added), Python 3.11.9, `RUN_LIVE_TESTS` not set:
 
 | Command | Result |
 | --- | --- |
@@ -142,17 +146,53 @@ The workflow `.github/workflows/ci.yml` runs on pushes to `main` and on pull req
 | #3 | push to `main` | `bc34cc2` | pass | pass | pass |
 | #4 | PR #4 | `d84416e` | pass | pass | pass |
 | #5 | push to `main` | `d555361` | pass | pass | pass |
+| #6 | PR #5 | `a1ba349` | pass | pass | pass |
+| #7 | push to `main` | `f3bda4b` | pass | pass | pass |
 
 The lowest-bounds failure was fixed in `56ae733` by pinning Pydantic 2.0.2 in `constraints-lowest.txt`. The lowest versions that pass are: requests 2.27.0, pydantic 2.0.2, fastapi 0.100.0, uvicorn 0.23.0, pytest 7.0.0, httpx 0.24.0.
 
+### Docker image verification
+
+Run once on 2026-12-12 on Windows with Docker Desktop (engine 29.9.2), from `main` at `f3bda4b`. Only safe requests were sent: no request with valid coordinates, and no contact with Open-Meteo. The image was removed afterwards, so the digests below identify that one build only. A rebuild can differ, because the base tag moves and `pip` resolves the newest dependency versions.
+
+| Item | Result |
+| --- | --- |
+| Build | `docker build --progress=plain -t silent-signals:verify .` succeeded in about 65 seconds |
+| Base image | `python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`, Python 3.12.16 |
+| Image | `silent-signals@sha256:a875659b21b45e8a96264a90401978cd1545a07f0673d2474d45bed7594e7754`, 206,248,256 bytes, linux/amd64 |
+| Installed from `requirements.txt` | fastapi 0.168.0, starlette 1.10.0, pydantic 2.14.4, pydantic-core 2.50.5, requests 2.34.2, uvicorn 0.56.0, anyio 4.16.0 (newest at build time, not pinned) |
+| Image configuration | User `appuser`, working directory `/srv`, the `CMD` of the Dockerfile (uvicorn serving `app.api:app` on 0.0.0.0, container port 8000), a health check on the local `/health` every 30 seconds, no `SILENT_SIGNALS_*` variable |
+| Contents | `/srv` holds `app/` and `requirements.txt`, with no `tests/` or `data/`. It also held stale `__pycache__` files copied from the local working tree (see below) |
+| Run | `docker run -d --name ss-verify -p 127.0.0.1:18000:8000 silent-signals:verify`, reachable on localhost only |
+| Health | `healthy` with two passing checks and a failing streak of 0, still `healthy` about 70 seconds later, 0 restarts |
+| Runtime user | `uid=999(appuser)`. PID 1 (uvicorn) also ran as uid 999 |
+| Logs | Startup lines and the requests below only. 0 tracebacks, 0 ERROR and 0 WARNING lines |
+
+Requests sent to `127.0.0.1:18000`:
+
+| Request | Status | Body |
+| --- | --- | --- |
+| `GET /health` | 200 | `{"status":"ok"}` |
+| `GET /report?latitude=95&longitude=0` | 422 | `invalid_coordinates` |
+| `GET /report?latitude=abc&longitude=0` | 422 | `invalid_request` |
+| `GET /nope` | 404 | `not_found` |
+| `POST /health` | 405 | `method_not_allowed`, with `Allow: GET` |
+
+Startup validation inside the container: `docker run --rm --network none -e SILENT_SIGNALS_TIMEOUT_SECONDS=abc silent-signals:verify` exited with code 3. The log shows `ConfigurationError: SILENT_SIGNALS_TIMEOUT_SECONDS must be a number greater than 0, got 'abc'` and `Application startup failed. Exiting.`
+
+Cleanup: only the verification container and the `silent-signals:verify` image were removed. The base image layers, the build cache and the unrelated containers and images on the machine were not touched.
+
+Finding: `.dockerignore` listed `__pycache__` and `*.pyc` without `**/`, so they matched only at the context root and the nested `app/__pycache__` of the local working tree was copied into the image. A clean checkout, such as CI, has no such folder. A fix (`**/__pycache__` and `**/*.pyc`) was checked separately: in a test context with caches at three depths and a stray `.pyc`, the old patterns copied 7 entries into the image and the new patterns copied none, while real sources were still included. The fix is in the separate branch `fix/dockerignore-nested-pycache`. At the time of writing, `main` does not include it.
+
 ### Repository state
 
-`main` is `d555361`, level with `origin/main`. History has four merge commits (PR #1 to #4). The branches of PRs #1 to #4 were deleted on GitHub after merging (checked with git ls-remote).
+`main` is `f3bda4b`, level with `origin/main`. History has five merge commits (PR #1 to #5). The branches of PRs #1 to #5 were deleted on GitHub after merging (checked with git ls-remote).
 
 ## Not verified
 
 - **Live API tests.** `tests/test_live_smoke.py` and `tests/test_live_api.py` are opt-in (`RUN_LIVE_TESTS=1`) and have never been executed. Their failure classification and request budget are tested offline only. Real Open-Meteo requests so far: one request per endpoint to capture the saved fixtures, and a few unplanned requests from an inspection script during Phase C. That script returned a complete real response for one coordinate pair, but it was not a test and is not counted as verification.
-- **Docker image.** The `Dockerfile` (default base `python:3.12-slim`, 3.11 selectable) and `.dockerignore` have never been built or run. The README marks the Docker commands as not yet verified.
+- **Docker image, beyond the one local check.** The image was built and run once on one machine (amd64, Docker Desktop on Windows), and the results are in [Docker image verification](#docker-image-verification). Not verified: `/report` with valid coordinates through the container, pushing or pulling the image from a registry, running it under an orchestrator, TLS, load testing, authentication, other CPU architectures, and a build with Python 3.11 (`--build-arg PYTHON_VERSION=3.11`).
+- **Production readiness.** This project is not declared ready for production use. Registry deployment, TLS, load testing and authentication have not been done, and no caching or rate limiting exists.
 - **A running server against the real API.** The server was started once on localhost for requests that make no upstream call (`/health`, `/docs`, `/openapi.json`, invalid coordinates). `/report` with valid coordinates through a running server has not been checked.
 - **Python versions other than 3.11 and 3.12.**
 - **Operating systems other than Windows (local) and Ubuntu (CI).**
@@ -180,7 +220,8 @@ Tests and tooling:
 Configuration and repository:
 
 - `requirements.txt` says `pydantic>=2.0`, but FastAPI 0.100.0 excludes Pydantic 2.0.0 and 2.0.1. The effective lowest working version is 2.0.2.
-- Dependency bounds are lower bounds only. There is no lock file.
+- Dependency bounds are lower bounds only. There is no lock file, so a Docker build resolves the newest versions at that time.
+- `.dockerignore` on `main` does not exclude nested `__pycache__` folders. A fix is in the separate branch `fix/dockerignore-nested-pycache`.
 - Two commit messages on `main` (`8f79239`, `6132eef`) start with an invisible byte-order mark. Removing it would need a history rewrite of `main` and is not planned.
 - There is no `.gitattributes`. With `core.autocrlf=true` on the development machine, some working files use CRLF locally while the committed files use LF.
 
