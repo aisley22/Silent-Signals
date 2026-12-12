@@ -1,0 +1,105 @@
+{
+  "paths": {
+    "GET /health": {
+      "responses": [
+        "200"
+      ],
+      "parameters": [],
+      "models": {}
+    },
+    "GET /report": {
+      "responses": [
+        "200",
+        "422",
+        "500",
+        "502",
+        "504"
+      ],
+      "parameters": [
+        {
+          "name": "latitude",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "name": "longitude",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "models": {
+        "200": "EnvironmentReport",
+        "422": "ErrorResponse",
+        "500": "ErrorResponse",
+        "502": "ErrorResponse",
+        "504": "ErrorResponse"
+      }
+    }
+  },
+  "schemas": {
+    "EnvironmentReport": {
+      "properties": [
+        "current",
+        "hourly",
+        "latitude",
+        "longitude",
+        "warnings"
+      ],
+      "required": [
+        "current",
+        "hourly",
+        "latitude",
+        "longitude",
+        "warnings"
+      ]
+    },
+    "ErrorDetail": {
+      "properties": [
+        "code",
+        "message"
+      ],
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "ErrorResponse": {
+      "properties": [
+        "error"
+      ],
+      "required": [
+        "error"
+      ]
+    },
+    "HourlyAnalysis": {
+      "properties": [
+        "aqi",
+        "aqi_category",
+        "recommendations",
+        "temperature",
+        "time",
+        "uv_index"
+      ],
+      "required": [
+        "aqi",
+        "aqi_category",
+        "recommendations",
+        "temperature",
+        "time",
+        "uv_index"
+      ]
+    }
+  },
+  "error_codes": [
+    "configuration_error",
+    "http_error",
+    "internal_error",
+    "invalid_coordinates",
+    "invalid_request",
+    "method_not_allowed",
+    "not_found",
+    "upstream_error",
+    "upstream_timeout",
+    "upstream_unavailable"
+  ]
+}
