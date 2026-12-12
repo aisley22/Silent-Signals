@@ -3,6 +3,7 @@
 import os
 
 import pytest
+from network_guard import check_no_blocked_attempts, install_guard
 
 SETTING_VARIABLES = [
     "SILENT_SIGNALS_AIR_QUALITY_URL",
@@ -36,3 +37,21 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "live" in item.keywords:
             item.add_marker(skip_live)
+
+
+@pytest.fixture(autouse=True)
+def block_external_network(request, monkeypatch):
+    """Block every non-loopback connection, except in tests marked "live".
+
+    A blocked attempt fails the test at teardown even if the application
+    swallowed the error. Tests marked "expects_blocked_network" clear the
+    record themselves because they trigger blocked attempts on purpose.
+    """
+    if request.node.get_closest_marker("live"):
+        yield
+        return
+    attempts = install_guard(monkeypatch)
+    yield
+    if request.node.get_closest_marker("expects_blocked_network"):
+        attempts.clear()
+    check_no_blocked_attempts(attempts)
