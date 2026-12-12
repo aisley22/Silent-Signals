@@ -6,8 +6,10 @@
 .kiro
 venv
 .venv
-__pycache__
-*.pyc
+# Without **/ these patterns match only at the context root, so nested
+# folders such as app/__pycache__ would be copied into the image.
+**/__pycache__
+**/*.pyc
 .pytest_cache
 tests
 data
