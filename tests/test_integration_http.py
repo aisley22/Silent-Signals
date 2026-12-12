@@ -4,22 +4,20 @@ Only ``requests.get`` is replaced. It returns real, saved Open-Meteo
 responses (tests/fixtures). Everything else in the app runs for real.
 """
 
-import copy
 import json
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 import requests
 
+import http_fakes
 from app import data_fetcher
 from app.classifier import classify_aqi
 from app.constants import AIR_QUALITY_FIELDS, WEATHER_FIELDS
 from app.errors import AllSourcesUnavailableError, ConfigurationError
 from app.models import EnvironmentReport
 from app.pipeline import get_environment_report
+from http_fakes import AIR, TIMES, WEATHER, make_now
 
-FIXTURES = Path(__file__).parent / "fixtures"
 LAT, LON = 52.52, 13.41
 CATEGORIES = {
     "Good",
@@ -32,70 +30,12 @@ CATEGORIES = {
 }
 
 
-def load_fixture(name):
-    with open(FIXTURES / name, encoding="utf-8") as f:
-        return json.load(f)
-
-
-AIR = load_fixture("air_quality_response.json")
-WEATHER = load_fixture("weather_response.json")
-TIMES = AIR["hourly"]["time"]
-
-
-def make_now(index=10):
-    """A UTC time inside the fixture hour at ``index`` (no fixed date)."""
-    local = datetime.fromisoformat(TIMES[index])
-    offset = WEATHER["utc_offset_seconds"]
-    utc = (local - timedelta(seconds=offset)).replace(tzinfo=timezone.utc)
-    return utc + timedelta(minutes=30)
-
-
-class FakeResponse:
-    def __init__(self, status_code=200, body=None):
-        self.status_code = status_code
-        self._body = body
-
-    def raise_for_status(self):
-        if self.status_code >= 400:
-            raise requests.exceptions.HTTPError(f"HTTP {self.status_code}")
-
-    def json(self):
-        return copy.deepcopy(self._body)
-
-
-class FakeGet:
-    """Stand-in for requests.get. Records calls; supports overrides.
-
-    overrides maps a URL to an Exception (raised), or to a
-    (status_code, body) tuple, or to a plain body (returned with 200).
-    """
-
-    def __init__(self, overrides=None):
-        self.calls = []
-        self.overrides = overrides or {}
-
-    def __call__(self, url, params=None, timeout=None, **kwargs):
-        self.calls.append((url, params, timeout))
-        if url in self.overrides:
-            override = self.overrides[url]
-            if isinstance(override, Exception):
-                raise override
-            if isinstance(override, tuple):
-                return FakeResponse(*override)
-            return FakeResponse(200, override)
-        body = AIR if url == data_fetcher.AIR_QUALITY_URL else WEATHER
-        return FakeResponse(200, body)
-
-
 @pytest.fixture
 def install_fake(monkeypatch):
     def install(overrides=None):
-        fake = FakeGet(overrides)
-        monkeypatch.setattr(data_fetcher.requests, "get", fake)
-        return fake
+        return http_fakes.install_fake(monkeypatch, overrides)
 
     return install
-
 
 def run(install_fake, overrides=None):
     fake = install_fake(overrides)
