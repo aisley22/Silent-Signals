@@ -4,12 +4,16 @@ Start it from the repository root with:  uvicorn app.api:app --reload
 """
 
 import logging
+from contextlib import asynccontextmanager
+from http import HTTPStatus
 
 from fastapi import FastAPI, Query, Request
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import pipeline
+from app.config import get_settings
 from app.errors import (
     AllSourcesUnavailableError,
     ConfigurationError,
@@ -31,20 +35,55 @@ ERROR_RESPONSES = {
 }
 
 
-def _error(status_code, code, message):
+# Every error code the API can return.
+ERROR_CODES = (
+    "invalid_request",
+    "invalid_coordinates",
+    "configuration_error",
+    "upstream_timeout",
+    "upstream_unavailable",
+    "upstream_error",
+    "not_found",
+    "method_not_allowed",
+    "http_error",
+    "internal_error",
+)
+
+# Fixed text for unexpected errors: never include exception details.
+INTERNAL_MESSAGE = "An internal error occurred."
+
+
+def _error(status_code, code, message, headers=None):
     """Build an error response in the shape {"error": {"code", "message"}}."""
     return JSONResponse(
         status_code=status_code,
         content={"error": {"code": code, "message": message}},
+        headers=headers,
     )
+
+
+def _status_phrase(status_code):
+    """Standard text for an HTTP status, e.g. 404 -> "Not Found"."""
+    try:
+        return HTTPStatus(status_code).phrase
+    except ValueError:
+        return "Error"
 
 
 def create_app():
     """Create the FastAPI application with its routes and error handlers."""
+    @asynccontextmanager
+    async def lifespan(app):
+        # Check the settings once at startup so a bad value stops the server
+        # early. The server logs the failed startup itself, so we do not.
+        get_settings()  # raises ConfigurationError for an invalid setting
+        yield
+
     app = FastAPI(
         title="Silent Signals API",
         description="Environmental report and recommendations for a location.",
         version="0.1.0",
+        lifespan=lifespan,
     )
 
     @app.get("/health", tags=["system"], summary="Health check")
@@ -121,6 +160,32 @@ def create_app():
             "upstream_error",
             "The upstream data service returned an unusable response.",
         )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_exception(request: Request, exc: StarletteHTTPException):
+        # Covers unknown paths (404), wrong methods (405) and other framework
+        # errors. The message is fixed text, never exc.detail.
+        code = {404: "not_found", 405: "method_not_allowed"}.get(
+            exc.status_code, "http_error"
+        )
+        return _error(
+            exc.status_code,
+            code,
+            _status_phrase(exc.status_code),
+            headers=exc.headers,  # keeps the Allow header of a 405
+        )
+
+    @app.exception_handler(ResponseValidationError)
+    async def handle_response_validation(request: Request, exc: ResponseValidationError):
+        # The framework does not re-raise this one, so it is logged here.
+        logger.error("Response did not match the model", exc_info=exc)
+        return _error(500, "internal_error", INTERNAL_MESSAGE)
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception):
+        # No logging here: Starlette re-raises the exception after this
+        # handler, and the server logs the traceback.
+        return _error(500, "internal_error", INTERNAL_MESSAGE)
 
     return app
 
