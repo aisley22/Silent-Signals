@@ -1,0 +1,51 @@
+# Continuous integration: runs the automated tests on every push to main and
+# on every pull request. GitHub runs this file; nothing here runs on your PC.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The workflow only needs to read the repository.
+permissions:
+  contents: read
+
+env:
+  # No live tests in CI. The live tests call the real Open-Meteo service and
+  # only run when this is "1". There is deliberately no job that enables them,
+  # and no step runs "-m live". The normal tests are fully offline: a network
+  # guard in tests/ blocks every external connection.
+  RUN_LIVE_TESTS: "0"
+
+jobs:
+  # Main check on Python 3.11 and 3.12. Both passed locally (3.11.9 and 3.12.10);
+  # this matrix is the first CI re-check of both versions.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -rs
+
+  # Compatibility check with the oldest allowed versions of each dependency.
+  # It may fail without blocking anything (continue-on-error). A failure shows
+  # which lower bound in the requirements files is too low and must be raised.
+  lowest-bounds:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-dev.txt -c constraints-lowest.txt
+      - run: python -m pytest -rs

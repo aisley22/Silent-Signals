@@ -1,0 +1,21 @@
+# Keep the build context small and free of secrets.
+# requirements.txt and app/ must stay included: the Dockerfile copies them.
+.git
+.gitignore
+.github
+.kiro
+venv
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+data
+.env
+.env.*
+README.md
+requirements-dev.txt
+constraints-lowest.txt
+pytest.ini
+Dockerfile
+.dockerignore
