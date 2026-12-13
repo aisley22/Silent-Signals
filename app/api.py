@@ -10,6 +10,7 @@ from http import HTTPStatus
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
+from starlette.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import pipeline
@@ -85,6 +86,20 @@ def create_app():
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    # Read the settings once. An invalid value must not fail here: the lifespan
+    # check above reports it at startup, so we just skip CORS in that case.
+    try:
+        cors_origins = get_settings().cors_origins
+    except ConfigurationError:
+        cors_origins = ()
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(cors_origins),
+            allow_methods=["GET", "OPTIONS"],
+            allow_credentials=False,
+        )
 
     @app.get("/health", tags=["system"], summary="Health check")
     def health():

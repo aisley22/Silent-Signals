@@ -9,13 +9,71 @@ Silent Signals takes a latitude and longitude, fetches weather and air-quality d
 - an hourly analysis (AQI, temperature, UV index),
 - plain-language recommendations for each hour.
 
-The report is available through a small HTTP API built with FastAPI.
+The report is available through a small HTTP API built with FastAPI. A minimal static web page in `frontend/` shows the report in a browser.
+
+## How it works
+
+1. The browser page (or any HTTP client) sends `GET /report?latitude=...&longitude=...` to the API.
+2. The API checks the coordinates (latitude -90 to 90, longitude -180 to 180).
+3. The API fetches weather data and air-quality data from Open-Meteo, one request after the other.
+4. The raw responses are normalized into hourly records (`app/data_processor.py`).
+5. For each hour, the AQI is classified into a US AQI category and recommendations are chosen by fixed rules (see [Methodology](#methodology)).
+6. The API returns one JSON report: the current hour, the hourly list and any warnings.
+
+## Architecture
+
+- Frontend app: static files in `frontend/` (HTML, CSS and JavaScript, no build step). It calls the API from the browser.
+- API app: the FastAPI service in `app/`. It holds no state between requests.
+- Open-Meteo: the only external data source (weather and air quality).
+- There is no database. Nothing is stored, and each request fetches fresh data.
+
+## Methodology
+
+The recommendations are produced by fixed rules. They are rules-based, not machine-learned. The thresholds below are copied from `app/classifier.py` and `app/recommendations.py`.
+
+AQI categories (US AQI, `app/classifier.py`):
+
+| AQI | Category |
+| --- | --- |
+| 0 to 50 | Good |
+| 51 to 100 | Moderate |
+| 101 to 150 | Unhealthy for Sensitive Groups |
+| 151 to 200 | Unhealthy |
+| 201 to 300 | Very Unhealthy |
+| above 300 | Hazardous |
+| missing or invalid | Unknown |
+
+The comparisons in the code are `aqi <= 50`, `<= 100`, `<= 150`, `<= 200` and `<= 300`. A reading counts as valid only if it is a finite number from 0 to 500; otherwise it is treated as missing.
+
+Recommendations (`app/recommendations.py`). Each hour gets the following messages, in this order:
+
+1. One air-quality message that matches the category (always present).
+2. One temperature message, if any applies:
+   - temperature of 35 or more: "Stay hydrated and avoid strenuous outdoor activity during hotter periods."
+   - temperature of 15 or less: "Consider carrying an extra layer of clothing."
+   - temperature missing or invalid: "Temperature information is currently unavailable."
+   - between 15 and 35 (exclusive): no temperature message.
+3. One UV message, if any applies:
+   - UV index of 6 or more: "Use sun protection when spending time outdoors."
+   - UV index missing or invalid: "UV information is currently unavailable."
+   - below 6: no UV message.
+
+Valid temperature readings are -90 to 60 degrees Celsius and valid UV readings are 0 to 20. These two ranges are assumptions that only reject sensor garbage (see `app/validation.py`).
+
+Status of AI features:
+
+- Contextual AI integration is deferred. The API does not call any AI model, and no AI model influences the report.
+- An adapted model exists as research work in the repository (`adaption_pilot_training.jsonl`, `silent_signals_contextual_v1.jsonl` and `phase_d/`), but it is unevaluated. This project makes no claim that it was trained, validated or is better than the rules above, and the API does not use it.
 
 ## Contents
 
+- [How it works](#how-it-works)
+- [Architecture](#architecture)
+- [Methodology](#methodology)
 - [Setup](#setup)
 - [Run the tests](#run-the-tests)
 - [Run the server](#run-the-server)
+- [Run the frontend locally](#run-the-frontend-locally)
 - [Endpoints](#endpoints)
 - [Errors](#errors)
 - [Logging](#logging)
@@ -23,6 +81,7 @@ The report is available through a small HTTP API built with FastAPI.
 - [Running in production](#running-in-production)
 - [Project layout](#project-layout)
 - [Notes and limitations](#notes-and-limitations)
+- [Further documents](#further-documents)
 
 ## Setup
 
@@ -48,7 +107,7 @@ From the repository root:
 python -m pytest
 ```
 
-or just `pytest`. The tests run offline and need no network access. The live tests (see [Live tests](#live-tests)) are skipped by default.
+or just `pytest`. `pytest.ini` sets `testpaths = tests`, so this runs the `tests/` directory. The command `python -m pytest phase_d tests` also runs the research tests in `phase_d/`. That directory is untracked, so it is not part of the repository's committed history or of CI. The tests run offline and need no network access. The live tests (see [Live tests](#live-tests)) are skipped by default.
 
 ### Network guard
 
@@ -117,6 +176,30 @@ uvicorn app.api:app --reload
 ```
 
 The server listens on `http://127.0.0.1:8000` by default. Interactive documentation is at `http://127.0.0.1:8000/docs`, and the OpenAPI schema is at `http://127.0.0.1:8000/openapi.json`. `--reload` is for development only (see [Running in production](#running-in-production)).
+
+## Run the frontend locally
+
+The frontend is static, so any static file server works. Use two terminals from the repository root.
+
+Terminal 1: start the API and allow the frontend's origin (PowerShell):
+
+```powershell
+$env:SILENT_SIGNALS_CORS_ORIGINS = "http://localhost:5500"
+uvicorn app.api:app --reload
+```
+
+Terminal 2: serve the frontend:
+
+```
+python -m http.server 5500 --directory frontend
+```
+
+Then:
+
+1. Edit `frontend/config.js` so it reads `const API_BASE_URL = "http://127.0.0.1:8000";`. The default is an empty string, which makes the page call its own origin and does not work with this setup. `config.js` holds no secrets. A trailing slash in the value is ignored.
+2. Open `http://localhost:5500` in a browser. Enter coordinates, or press the sample-location button (52.52, 13.41), and submit.
+
+The origin in `SILENT_SIGNALS_CORS_ORIGINS` must match the address in the browser exactly (scheme, host and port), so `http://localhost:5500` and `http://127.0.0.1:5500` are different origins. Do not commit a local `API_BASE_URL` change you only made for a rehearsal.
 
 ## Endpoints
 
@@ -224,8 +307,13 @@ Settings are read from environment variables. All are optional. The request path
 | `SILENT_SIGNALS_WEATHER_URL` | `https://api.open-meteo.com/v1/forecast` | URL starting with `http://` or `https://` |
 | `SILENT_SIGNALS_TIMEOUT_SECONDS` | `20` | number greater than 0 |
 | `SILENT_SIGNALS_FORECAST_DAYS` | `1` | whole number from 1 to 7 |
+| `SILENT_SIGNALS_CORS_ORIGINS` | unset (CORS off) | comma-separated list of browser origins, each starting with `http://` or `https://`, with no path, query or fragment. `*` is rejected. |
 
 An empty value counts as unset. An invalid value stops the server at startup, and causes a `configuration_error` response if it becomes invalid while the server runs.
+
+### CORS
+
+CORS lets a browser page served from another origin (for example the frontend) call the API. It is off by default: if `SILENT_SIGNALS_CORS_ORIGINS` is unset or empty, no CORS headers are sent. When it is set, the API allows only the listed origins, only the methods `GET` and `OPTIONS`, and no credentials. Surrounding spaces and one trailing slash on an entry are removed, and duplicates are dropped. Example: `SILENT_SIGNALS_CORS_ORIGINS=http://localhost:5500,https://app.example.com`.
 
 PowerShell example (set the variable before starting the server):
 
@@ -245,7 +333,7 @@ uvicorn app.api:app --host 0.0.0.0 --port 8000
 ```
 
 - Workers: you can start several worker processes, for example `--workers 4`. Each worker makes its own requests to Open-Meteo. There is no shared cache.
-- Environment variables: set the four `SILENT_SIGNALS_*` variables (see [Configuration](#configuration)) in the process environment. No `.env` file is read.
+- Environment variables: set the `SILENT_SIGNALS_*` variables (see [Configuration](#configuration)) in the process environment. No `.env` file is read.
 - Startup validation: the settings are checked once when the server starts. An invalid value stops the startup. `/health` is a liveness check only: it does not read the settings and does not call Open-Meteo.
 - Latency: one `/report` request makes two Open-Meteo requests, one after the other. The worst case is about twice `SILENT_SIGNALS_TIMEOUT_SECONDS` (40 seconds with the default of 20). A reverse proxy in front of the server needs a timeout longer than that.
 
@@ -296,6 +384,7 @@ app/
   constants.py          Shared constants
   dataset_generator.py  Offline tooling: builds the scenario dataset
   split_dataset.py      Offline tooling: splits the dataset
+frontend/               Static web page: index.html, styles.css, config.js, app.js
 data/                   CSV files used by the dataset scripts
 tests/                  Offline tests, plus the opt-in live tests
   conftest.py           Shared setup: network guard, live-test skip
@@ -314,8 +403,19 @@ requirements-dev.txt    Runtime plus test dependencies
 
 ## Notes and limitations
 
-- The API has no authentication and no CORS configuration.
+- The API has no authentication. Anyone who can reach it can call it.
+- CORS is configurable through `SILENT_SIGNALS_CORS_ORIGINS` and is off by default (see [CORS](#cors)).
+- There is no database. Nothing is stored.
+- The recommendations are rules-based. Contextual AI integration is deferred, and the adapted model is unevaluated and unused (see [Methodology](#methodology)).
+- The temperature and UV validity ranges are assumptions (see [Methodology](#methodology)).
+- The frontend is minimal: one page, no build step, no tests in a browser. Its `API_BASE_URL` is edited by hand in `frontend/config.js`.
 - There is no caching or rate limiting. Each `/report` request makes two requests to Open-Meteo (weather and air quality).
 - All data comes from Open-Meteo. Check Open-Meteo's terms of use for your use case.
 - The API has no versioning.
 - The project has not been declared ready for production use. The checks that have not been done (for example registry deployment, TLS, load testing and authentication) are listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#not-verified).
+
+## Further documents
+
+- [DEPLOYMENT.md](DEPLOYMENT.md): how to deploy and verify the API and the frontend.
+- [HANDOFF.md](HANDOFF.md): current status, outstanding decisions and blocked items.
+- [PROJECT_STATUS.md](PROJECT_STATUS.md): what has and has not been verified.
