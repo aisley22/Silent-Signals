@@ -3,7 +3,7 @@
 Status of Silent Signals after Phases A, B and C. Everything below was checked against the repository, the test runs and the GitHub Actions results listed in [Verification](#verification). Items that were not run or not verified are listed in [Not verified](#not-verified) and [Outstanding limitations](#outstanding-limitations).
 
 - Date of the Phase A to C snapshot: 2026-12-12. Updated 2026-12-13 for the deployment, the dashboard and the redesign.
-- Current state: `main` at `f9d56c1`, equal to `origin/main`, and served by production (see [Deployment and finalization phase](#deployment-and-finalization-phase)). The Phase A to C sections below describe `f3bda4b` (merge of PR #5, which added this file) and were not re-measured.
+- Current state: `main` at `d246fa7`, equal to `origin/main` when checked, and served by production (see [Deployment and finalization phase](#deployment-and-finalization-phase)). The Phase A to C sections below describe `f3bda4b` (merge of PR #5, which added this file) and were not re-measured.
 - Verification results were added on 2026-12-12: the offline suite re-run on `f3bda4b`, CI runs #6 and #7, and a one-time local Docker build and run (see [Docker image verification](#docker-image-verification))
 - How to run and use the project: see [README.md](README.md)
 - The snapshot above and the tables below describe the state after Phases A to C. The phase added afterwards is described in [Deployment and finalization phase](#deployment-and-finalization-phase). Test counts in the older sections are historical. Current counts are in [Deployment and finalization phase](#deployment-and-finalization-phase).
@@ -12,13 +12,22 @@ Status of Silent Signals after Phases A, B and C. Everything below was checked a
 
 Work for this phase was done on the branch `feat/deployment-and-finalization` and merged to `main` as PR #9 (`5fb03f3`). The frontend `config.js` update (`92ddd5d`) followed.
 
-**Deployed on Render. Production serves repository HEAD `f9d56c1` (served `index.html`, `app.js`, `styles.css` and `config.js` match the CRLF-normalized files at that commit; checked 2026-12-13).** Backend: https://silent-signals-api-hlze.onrender.com. Frontend: https://silent-signals-frontend.onrender.com. The Operator set `SILENT_SIGNALS_CORS_ORIGINS` to the frontend URL in the Render dashboard. `scripts/verify_deployment.py` gave 5 PASS (exit 0). A preflight with the frontend origin returned 200 with the origin echoed, `GET, OPTIONS` allowed and no credentials header; a disallowed origin returned 400 with no allow-origin. `/report` for 52.52, 13.41 returned 200 with 24 hourly entries and 0 warnings in about 1.6 s. Invalid input returned the expected 422 and 404 envelopes without stack traces or paths. There is no database. Full evidence is in [HANDOFF.md](HANDOFF.md#deployment-evidence).
+**Deployed on Render. Production serves repository HEAD `d246fa7` (`d246fa7244b9ea9df1f280030d51ff9045effd16`; served `index.html`, `app.js`, `styles.css`, `config.js` and `favicon.svg` match the CRLF-normalized files at that commit, and `favicon.svg` returns 200 `image/svg+xml`; checked 2026-12-13). `f9d56c1` was the previous deployed revision.** Backend: https://silent-signals-api-hlze.onrender.com. Frontend: https://silent-signals-frontend.onrender.com. The Operator set `SILENT_SIGNALS_CORS_ORIGINS` to the frontend URL in the Render dashboard. `scripts/verify_deployment.py` gave 5 PASS (exit 0). A preflight with the frontend origin returned 200 with the origin echoed, `GET, OPTIONS` allowed and no credentials header; a disallowed origin returned 400 with no allow-origin. `/report` for 52.52, 13.41 returned 200 with 24 hourly entries and 0 warnings in about 1.6 s. Invalid input returned the expected 422 and 404 envelopes without stack traces or paths. There is no database. Full evidence is in [HANDOFF.md](HANDOFF.md#deployment-evidence).
 
-Real-browser check of the OLD site, observed manually by the operator (not captured): On 2026-12-13, before the redesign, the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console. **The human manual real-browser check of the current site (`f9d56c1`) is still open (task 12.1); an automated headless Chrome run is described below.**
+Real-browser check of the OLD site, observed manually by the operator (not captured): On 2026-12-13, before the redesign, the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console. **The human manual real-browser check of the current site (`d246fa7`) is still open (task 12.1); automated headless Chrome runs are described below.**
 
-Re-verification of `f9d56c1` on 2026-12-13: `scripts/verify_deployment.py` gave 5 PASS (exit 0); the CORS preflight for the frontend origin returned 200; `/report` returned 200 with 24 hourly rows for Mumbai, Delhi and Berlin; `latitude=95` returned 422 `invalid_coordinates`; the Open-Meteo geocoding endpoint was reachable; a DOM dump of the production page shows the new markup. That header-level check did not cover a populated report, city search, geolocation or rendering. A later automated browser run (below) covers them.
+Re-verification on 2026-12-13 (first at `f9d56c1`, repeated at `d246fa7` with the same results): `scripts/verify_deployment.py` gave 5 PASS (exit 0); the CORS preflight for the frontend origin returned 200; `/report` returned 200 with 24 hourly rows for Mumbai, Delhi and Berlin; `latitude=95` returned 422 `invalid_coordinates`; the Open-Meteo geocoding endpoint was reachable; a DOM dump of the production page shows the new markup. That header-level check did not cover a populated report, city search, geolocation or rendering. The automated browser runs (below) cover them.
 
-Production end-to-end run on 2026-12-13 (HEAD `f9d56c1`, docs commit `1486c97`): real headless Chrome driven through the DevTools Protocol against the production URLs. **39 of 41 checks passed.** Mumbai search, select (19.0728, 72.8826, "Mumbai, Maharashtra, India") and "Get report" rendered in 1.9 s (AQI 83 Moderate, 28.3 °C, UV 2.4; best hour 16:00 AQI 83; worst hour 00:00 AQI 130; 24 chart points; 24 table rows; freshness lines present; values matched a direct `/report` call). Delhi gave AQI 154. "zzzzqqqq" showed "No matching cities found.", a single character sent no request, and latitude 95 showed the validation message with no `/report` request. "Use my location" worked when granted (19.0760, 72.8777, "My location") and showed a message when denied, with manual entry still working. Escape closed the suggestions. There was no horizontal overflow at 1440 px or 390 px, no overlap and no uncaught exceptions. Two failures: the favicon returned 404, and the landing content stayed hidden after a validation error. Both are **fixed locally, verified locally in headless Chrome, not yet deployed; verify after deploy** (pending deploy verification). Limits: automated headless Chrome, not a human; three of the seven screenshots were not inspected visually; Safari, Firefox and real devices were not tested. Task 12.1 (the human manual check) remains open but is substantially covered. Details are in [HANDOFF.md](HANDOFF.md#production-end-to-end-run-in-headless-chrome-2026-12-13-head-f9d56c1-docs-commit-1486c97).
+First production end-to-end run on 2026-12-13 (HEAD `f9d56c1`, docs commit `1486c97`; `1486c97` is docs only): real headless Chrome driven through the DevTools Protocol against the production URLs. **39 of 41 checks passed.** Mumbai search, select (19.0728, 72.8826, "Mumbai, Maharashtra, India") and "Get report" rendered in 1.9 s (AQI 83 Moderate, 28.3 °C, UV 2.4; best hour 16:00 AQI 83; worst hour 00:00 AQI 130; 24 chart points; 24 table rows; freshness lines present; values matched a direct `/report` call). Delhi gave AQI 154. "zzzzqqqq" showed "No matching cities found.", a single character sent no request, and latitude 95 showed the validation message with no `/report` request. "Use my location" worked when granted (19.0760, 72.8777, "My location") and showed a message when denied, with manual entry still working. Escape closed the suggestions. There was no horizontal overflow at 1440 px or 390 px, no overlap and no uncaught exceptions. Two failures: the favicon returned 404, and the landing content stayed hidden after a validation error. Both were fixed in `d246fa7`, deployed, and verified on production by the re-run below.
+
+Production end-to-end re-run on 2026-12-13 against `d246fa7`: same script plus a favicon check, **42 of 42 checks passed**. Mumbai (AQI 83 Moderate, 28.3 ?C, UV 2.4, values equal to a direct `/report` call), Delhi (AQI 154), no-results, single character, granted and denied geolocation and Escape all behaved as before. Latitude 95 showed "Latitude must be between -90 and 90." with no `/report` request and the landing visible again. The favicon loaded with no 404, there were no console messages, uncaught exceptions or failed requests, and no overflow at 1440 px (1440/1440) or 390 px (390/390). Screenshots are `e2e3-*.png` in `.tmp-shots` (uncommitted); only two were viewed (`e2e3-dashboard-1440-viewport.png`, `e2e3-landing-1440.png`).
+
+| Category | Status | Evidence (2026-12-13) |
+|---|---|---|
+| (a) COMPLETED automated deployment checks | Done, all passed | Served-file SHA-256 match for five files at `d246fa7`, favicon 200 `image/svg+xml`, `verify_deployment.py` 5 PASS, CORS preflight 200, `/report` 200 for Mumbai, Delhi and Berlin, `latitude=95` 422, headless Chrome end-to-end 42/42 (including landing-after-error and favicon). |
+| (b) REMAINING human review | NOT done | Task 12.1: a person opening the live site in a normal browser (city search, "Get report", "Use my location"). Visual review of the five screenshots not inspected. Safari, Firefox, real devices and an accessibility audit of the new palette were not done. |
+
+The Render frontend deploy appears to need manual triggering, or a check of its auto-deploy setting: earlier deploys lagged, the cause is unconfirmed and there is no dashboard access in this record. Details are in [HANDOFF.md](HANDOFF.md#production-end-to-end-re-run-in-headless-chrome-2026-12-13-production-serving-d246fa7).
 
 Limits of this verification: backend logs were not captured. The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was run once as a point-in-time check (0 known vulnerabilities, see [Dependency audit](#dependency-audit-pip-audit)), the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
 
@@ -37,7 +46,7 @@ Test results at the checkpoint after the configuration and security tasks (histo
 | `python -m pytest` | 1314 passed, 9 skipped |
 | `python -m pytest phase_d tests` | 2161 passed, 9 skipped |
 
-Current counts, verified on `f9d56c1` on 2026-12-13 (Windows):
+Current counts, verified on `d246fa7` on 2026-12-13 (Windows, `SILENT_SIGNALS_*` unset; the full offline suite is 1601 passed, 9 skipped, and the hygiene and README sync tests are 19 passed; other counts in this section were measured at `f9d56c1`):
 
 | Command | Result |
 | --- | --- |
@@ -45,7 +54,7 @@ Current counts, verified on `f9d56c1` on 2026-12-13 (Windows):
 | `python -m pytest` over the research test folder plus `tests` | 2428 passed, 9 skipped |
 | `node --check frontend/app.js` | passes |
 
-The same 9 skips occur in both runs: 7 need `RUN_LIVE_TESTS=1`, 1 needs AF_UNIX (not on Windows), 1 needs PyYAML (not installed). These runs made no request to Open-Meteo and did not set `RUN_LIVE_TESTS`. Known flake: `tests/test_config.py` fails if `SILENT_SIGNALS_CORS_ORIGINS` is set in the environment, because the `clean_settings_environment` fixture in `tests/conftest.py` does not clear it. Recommended fix (needs approval): add the variable to `SETTING_VARIABLES` there. Run the tests with `SILENT_SIGNALS_*` unset until then. The dashboard logic tests need Node, and `.github/workflows/ci.yml` does not install it explicitly, so CI may or may not run them (not verified).
+The same 9 skips occur in both runs: 7 need `RUN_LIVE_TESTS=1`, 1 needs AF_UNIX (not on Windows), 1 needs PyYAML (not installed). These runs made no request to Open-Meteo and did not set `RUN_LIVE_TESTS`. Known flake: see the separate review item `tests/conftest.py` below (NOT APPLIED). Run the tests with `SILENT_SIGNALS_*` unset. The dashboard logic tests need Node, and `.github/workflows/ci.yml` does not install it explicitly, so CI may or may not run them (not verified).
 
 Done since the checkpoint above: the branch was pushed and merged (PR #9), the backend and frontend were deployed to Render, `SILENT_SIGNALS_CORS_ORIGINS` was set, and `scripts/verify_deployment.py` was run against production. See [HANDOFF.md](HANDOFF.md) for the evidence and the demo script.
 
@@ -71,7 +80,7 @@ Contributors (from `git log`): AaronJJacob2007 and "Aaron Jacob" (apparently one
 
 | Area | State |
 | --- | --- |
-| Offline test suite | 1581 passed, 9 skipped (`python -m pytest` on `main` at `f9d56c1`, 2026-12-13). Historical: 731 passed, 8 skipped at `f3bda4b` |
+| Offline test suite | 1601 passed, 9 skipped (`python -m pytest` on `main` at `d246fa7`, 2026-12-13). Historical: 731 passed, 8 skipped at `f3bda4b` |
 | Python versions | 3.11.9 and 3.12.10 locally, 3.11 and 3.12 in CI. The Docker image uses Python 3.12.16 |
 | CI (GitHub Actions) | `test (3.11)`, `test (3.12)` and `lowest-bounds` all pass on `main` (run #7, `f3bda4b`) |
 | Live API tests | Opt-in. Written, never run |
@@ -267,7 +276,7 @@ Scope and limits:
 - `.github/workflows/ci.yml` has no audit step, so nothing re-runs the audit automatically.
 ### Repository state
 
-At the time of the Phase A to C snapshot, `main` was `f3bda4b`, level with `origin/main`, with five merge commits (PR #1 to #5), and the branches of PRs #1 to #5 had been deleted on GitHub after merging (checked with git ls-remote). Since then `main` has advanced to `f9d56c1` (see above).
+At the time of the Phase A to C snapshot, `main` was `f3bda4b`, level with `origin/main`, with five merge commits (PR #1 to #5), and the branches of PRs #1 to #5 had been deleted on GitHub after merging (checked with git ls-remote). Since then `main` has advanced to `d246fa7` (see above).
 
 ## Not verified
 
@@ -282,7 +291,8 @@ At the time of the Phase A to C snapshot, `main` was `f3bda4b`, level with `orig
 
 Product and operations:
 
-- Landing-after-error and favicon fixes are committed locally but not deployed. Production still has both defects until the next deploy (pending deploy verification).
+- Separate review item, NOT APPLIED: `tests/conftest.py` `clean_settings_environment` clears only four variables, not `SILENT_SIGNALS_CORS_ORIGINS`. Reproduced: 8 failures in `tests/test_config.py` with the variable set, 32 passes without it. Proposed one-line change: add `SILENT_SIGNALS_CORS_ORIGINS` to `SETTING_VARIABLES`. Status: awaiting owner review and approval; `tests/conftest.py` and all tests are untouched. Workaround: run the tests with `SILENT_SIGNALS_*` unset.
+- The landing-after-error and favicon fixes (`d246fa7`) are deployed and verified on production by automated checks. The human real-browser review (task 12.1) is still open.
 - No authentication, no caching, no rate limiting. CORS is off by default and is enabled only through `SILENT_SIGNALS_CORS_ORIGINS` (see [Deployment and finalization phase](#deployment-and-finalization-phase)). Each `/report` request makes two Open-Meteo requests.
 - The two upstream requests are sequential, so the worst case is about twice `SILENT_SIGNALS_TIMEOUT_SECONDS` (40 seconds with the default).
 - No personalization: recommendations depend only on AQI, temperature and UV. Wind, humidity, precipitation and pollutants are fetched but not used.
@@ -315,4 +325,4 @@ From the repository root, with `pip install -r requirements-dev.txt`:
 python -m pytest -rs
 ```
 
-Result at `f9d56c1` on Windows: 1581 passed, 9 skipped (731 passed, 8 skipped at `f3bda4b`; the AF_UNIX test runs on platforms that support it). To run the live tests, which make at most four real Open-Meteo requests, see the Live tests section of the README.
+Result at `d246fa7` on Windows: 1601 passed, 9 skipped (731 passed, 8 skipped at `f3bda4b`; the AF_UNIX test runs on platforms that support it). To run the live tests, which make at most four real Open-Meteo requests, see the Live tests section of the README.

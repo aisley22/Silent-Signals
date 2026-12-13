@@ -1,12 +1,19 @@
 # Silent Signals: Handoff Report
 
-Last updated against `main` at `f9d56c1` (equal to `origin/main`), 2026-12-13.
+Last updated against `main` at `d246fa7` (equal to `origin/main` when checked), 2026-12-13.
 
 The deployment-and-finalization branch was merged to `main` as PR #9 (merge commit `5fb03f3`). The frontend `config.js` update (`92ddd5d`), the dashboard launch (`d689ae2`) and three later commits (listed under [Changes since the dashboard launch commit d689ae2](#changes-since-the-dashboard-launch-commit-d689ae2)) are also on `main`.
 
 ## Deployment status
 
-**Production serves repository HEAD `f9d56c1`.** Checked on 2026-12-13 by fetching the production `index.html`, `app.js`, `styles.css` and `config.js` and comparing their hashes with the CRLF-normalized files at `f9d56c1`: all four match.
+**Production serves repository HEAD `d246fa7`** (full hash `d246fa7244b9ea9df1f280030d51ff9045effd16`, "fix(frontend): show landing again after errors; add favicon; record production e2e results"). Checked on 2026-12-13 by fetching the production `index.html`, `app.js`, `styles.css`, `config.js` and `favicon.svg` (cache-busted) and comparing CRLF-normalized SHA-256 hashes with the working-tree files at `d246fa7`: all five match. `favicon.svg` returned 200 `image/svg+xml`. `f9d56c1` was the previously deployed revision (history). The commit between them, `1486c97`, is docs only; `d246fa7` changed the frontend (landing and favicon fix) and also includes docs.
+
+| Category | Status | Evidence (2026-12-13) |
+|---|---|---|
+| (a) COMPLETED automated deployment checks | Done, all passed | Served `index.html`, `app.js`, `styles.css`, `config.js` and `favicon.svg` match `d246fa7` (CRLF-normalized SHA-256). `favicon.svg` returned 200 `image/svg+xml`. `scripts/verify_deployment.py`: 5 PASS, exit 0. CORS preflight with the frontend origin: 200. `/report` 200 for Mumbai, Delhi and Berlin; `latitude=95` gave 422. Headless Chrome DevTools Protocol end-to-end on production: 42 of 42 checks passed, including landing visible again after a validation error and the favicon loading without a 404. |
+| (b) REMAINING human review | NOT done | Task 12.1: a person opening the live site in a normal browser and doing city search, "Get report" and "Use my location". Visual review of the five screenshots not inspected (two were viewed). Safari, Firefox, real devices and an accessibility audit of the new palette were not done. |
+
+The Render frontend deploy appears to need manual triggering, or a check of its auto-deploy setting: earlier deploys lagged behind the push. The cause is unconfirmed and nobody has dashboard access in this record.
 
 | Item | Value |
 |---|---|
@@ -14,7 +21,7 @@ The deployment-and-finalization branch was merged to `main` as PR #9 (merge comm
 | Backend_URL | https://silent-signals-api-hlze.onrender.com (`/health` returned ok) |
 | API docs | https://silent-signals-api-hlze.onrender.com/docs |
 | `SILENT_SIGNALS_CORS_ORIGINS` | Set to the Frontend_URL by the Operator in the Render dashboard (not stored in the repository) |
-| Deployed commit | `f9d56c1` |
+| Deployed commit | `d246fa7` (previously `f9d56c1`) |
 | Database | None (not applicable) |
 
 Details are in [Deployment evidence](#deployment-evidence), including what was NOT observed.
@@ -23,29 +30,29 @@ Details are in [Deployment evidence](#deployment-evidence), including what was N
 
 No secret is involved in any item below.
 
-### Re-verification of `f9d56c1` on 2026-12-13
+### Re-verification of `d246fa7` on 2026-12-13
 
-Done by the orchestrator's verification step against the production URLs:
+Done against the production URLs after the deploy of `d246fa7` (the earlier `f9d56c1` re-verification had the same results except for the favicon and landing fix):
 
-- Served `index.html`, `app.js`, `styles.css` and `config.js` match the files at `f9d56c1` (CRLF-normalized hashes).
+- Served `index.html`, `app.js`, `styles.css`, `config.js` and `favicon.svg` match the files at `d246fa7` (CRLF-normalized SHA-256). `favicon.svg` returned 200 `image/svg+xml`, `Last-Modified` Sun, 13 Dec 2026 11:07:45 UTC.
 - `scripts/verify_deployment.py` against production: **5 PASS, exit 0**.
 - CORS preflight `OPTIONS /report` with the frontend origin: 200.
-- `GET /report` returned 200 with 24 hourly rows for each of Mumbai, Delhi and Berlin.
+- `GET /report` returned 200 with 24 hourly rows for each of Mumbai, Delhi and Berlin (AQI 83, 154 and 35).
 - `latitude=95` returned 422 `invalid_coordinates`.
 - The Open-Meteo geocoding endpoint (`https://geocoding-api.open-meteo.com/v1/search`) is reachable. The first result for "Mumbai" is 19.07283, 72.88261.
 - A DOM dump of the production page shows the new markup (landing page, city search, "Use my location").
 
-**Not observed by these automated checks:**
+**Not observed by these header-level checks (the browser run below covers the first three in headless Chrome):**
 
 - A populated production report in a browser.
 - City-search typing and selection on production.
 - Geolocation ("Use my location").
-- The visual rendering. Screenshots were created but nobody inspected them visually.
+- The visual rendering by a person.
 - Mobile on real devices.
 
-**The operator's manual real-browser check of the NEW site (task 12.1 of the frontend-dashboard-polish spec) is still open, but it is now substantially covered by the automated browser run below.** The manual check described in "Earlier evidence" was done on the OLD site, before the redesign.
+**The operator's manual real-browser check of the NEW site (task 12.1 of the frontend-dashboard-polish spec) is still open (REMAINING human review), although the automated browser runs below cover the same flows in headless Chrome.** The manual check described in "Earlier evidence" was done on the OLD site, before the redesign.
 
-### Production end-to-end run in headless Chrome (2026-12-13, HEAD `f9d56c1`, docs commit `1486c97`)
+### Production end-to-end run in headless Chrome (2026-12-13, first run against `f9d56c1`, docs commit `1486c97`)
 
 Method: a script drove real headless Chrome through the DevTools Protocol against the production URLs. It is an automated run, not a human check. Result: **39 of 41 checks passed, 2 failed.**
 
@@ -64,9 +71,23 @@ Failed (both found by this run):
 1. `favicon.ico` returned 404 (the page had no icon).
 2. The landing content stayed hidden after a validation error. The landing script hid it whenever `#results` had children without an `.empty` element, which also matched error messages.
 
-Status of both: **fixed locally; verified locally in headless Chrome against a local backend; not yet deployed; verify after deploy.** The fix adds `frontend/favicon.svg` with a `<link rel="icon">` and a pure helper `shouldShowLanding` that hides the landing only while a report (a top-level `hero` section) is shown. Tests: `tests/test_dashboard_landing_favicon.py`. The local run showed the landing visible at start and after latitude 95, hidden after a Mumbai report, and visible again after a later validation error (the validation error replaces the report, so no stale report stays on screen). The favicon was served with 200 and there were no console errors.
+Status of both: **fixed in `d246fa7`, deployed, and verified on production by the re-run below.** The fix adds `frontend/favicon.svg` with a `<link rel="icon">` and a pure helper `shouldShowLanding` that hides the landing only while a report (a top-level `hero` section) is shown. Tests: `tests/test_dashboard_landing_favicon.py`.
 
-Limits: this was automated headless Chrome, not a human. Seven screenshots were taken, and three of them were not inspected visually. Safari, Firefox and real devices were not tested. Task 12.1 (the human manual check) stays open.
+Limits of the first run: this was automated headless Chrome, not a human. Seven screenshots were taken, and three of them were not inspected visually.
+
+### Production end-to-end re-run in headless Chrome (2026-12-13, production serving `d246fa7`)
+
+Method: the same DevTools Protocol script (real headless Chrome, `--headless=new`, port 9222, fresh profile) against the production URLs, with a favicon check added. It is an automated run, not a human check. Result: **42 of 42 checks passed, 0 failed.**
+
+- Landing hero, features and source line visible at the start. Mumbai search gave one suggestion ("Mumbai, Maharashtra, India"), Escape closed it, selecting it filled 19.0728, 72.8826, and "Get report" rendered in 1.3 s with exactly one `/report` request. AQI 83 (Moderate), 28.3 ?C, UV 2.4, best hour 16:00 (AQI 83), worst hour 00:00 (AQI 130), 24 chart points, 24 table rows. AQI, category, temperature, UV, reading time and hourly count equal a direct `/report` call for the same coordinates.
+- Landing hidden after the report. Latitude 95: validation message "Latitude must be between -90 and 90.", no `/report` request, and the landing visible again (intro 152 px high, features 151 px).
+- Delhi switch gave AQI 154. "zzzzqqqq" showed "No matching cities found." A single character sent no geocoding request.
+- "Use my location" granted (19.0760, 72.8777, "My location") then a report; denied showed "Location permission was denied. Choose a city or enter coordinates." and manual entry still worked.
+- No horizontal overflow at 1440 px (scrollWidth 1440, clientWidth 1440) or 390 px (390, 390), no overlapping key elements. At 390 px the chart card (scrollWidth 512, clientWidth 356) and the hourly table (743, 324) scroll inside their own containers.
+- `favicon.svg` was requested and returned no 404. No console messages, no uncaught exceptions, no failed requests, no HTTP responses of 400 or more.
+- Screenshots: `e2e3-*.png` (seven files in `.tmp-shots`, not committed). Only `e2e3-dashboard-1440-viewport.png` and `e2e3-landing-1440.png` were viewed, and both rendered as expected. The other five were not inspected.
+
+Limits: automated headless Chrome, not a human. Safari, Firefox, real devices and an accessibility audit of the new palette were not done. Task 12.1 (the human manual check) stays open.
 
 ### Earlier evidence (2026-12-13, before the dashboard and the redesign)
 
@@ -107,7 +128,7 @@ Observed against the same production URLs when the plain first frontend (`92ddd5
 What `f9d56c1` changed in the frontend (verified by reading `frontend/index.html`, `app.js` and `styles.css`):
 
 - Theme: ivory `#F5F3EA` background, sage `#E5E9DF` surfaces, forest `#47634F` accent, deep forest `#263A30` text and header. It replaces the earlier dark theme.
-- Landing page: an introduction, three feature cards (air quality, temperature and UV, activity planning) and a data-source line. When a report is shown, a small script hides the landing blocks. They return when the results area shows the placeholder, a loading message or an error again (fixed after `f9d56c1`, not yet deployed; see the end-to-end run above). A favicon (`frontend/favicon.svg`) was added in the same change.
+- Landing page: an introduction, three feature cards (air quality, temperature and UV, activity planning) and a data-source line. When a report is shown, a small script hides the landing blocks. They return when the results area shows the placeholder, a loading message or an error again (fixed in `d246fa7` and deployed; see the end-to-end re-run above). A favicon (`frontend/favicon.svg`) was added in the same change.
 - City search replaces the preset buttons. The browser itself calls `https://geocoding-api.open-meteo.com/v1/search` (6 results, English) after a 350 ms debounce, starting at 2 typed characters. A newer keystroke aborts the stale request, and a request that takes longer than 10 s is aborted with a "timed out" message. Selecting a result fills latitude and longitude and the selected-location label. The user then presses "Get report".
 - The preset buttons are no longer shown. The `#city-presets` container is hidden and `PRESET_CITIES` still exists in `app.js`. The "Use sample location" button is hidden by CSS but kept in the markup so existing tests still work. The coordinate fields remain visible.
 - The backend, `render.yaml`, `config.js` and the API contract did not change.
@@ -159,16 +180,17 @@ Without step 2 the page loads but every report request fails with a network erro
 
 ## Tests
 
-Verified on `f9d56c1` on 2026-12-13 (orchestrator verification step):
+Verified on `d246fa7` on 2026-12-13 (`SILENT_SIGNALS_*` unset):
 
 | Command | Result |
 |---|---|
-| `python -m pytest` | 1581 passed, 9 skipped |
-| `python -m pytest` over the research test folder plus `tests` | 2428 passed, 9 skipped |
+| `python -m pytest` | 1601 passed, 9 skipped |
+| `python -m pytest tests/test_repo_hygiene.py tests/test_readme_rules_sync.py -q` | 19 passed |
+| `python -m pytest` over the research test folder plus `tests` | 2428 passed, 9 skipped (measured at `f9d56c1`, not re-run at `d246fa7`) |
 | `node --check` on `frontend/app.js` | passes |
 
 - The same 9 skips occur in both runs: 7 need `RUN_LIVE_TESTS=1`, 1 needs AF_UNIX (not available on Windows), 1 needs PyYAML (not installed).
-- Known flake: `tests/test_config.py::test_empty_means_default` (and related cases) fails if `SILENT_SIGNALS_CORS_ORIGINS` is set in the environment. The `clean_settings_environment` fixture in `tests/conftest.py` clears only four variables, not this one. There is no application defect. Recommended separate change (needs approval): add the variable to `SETTING_VARIABLES` in `tests/conftest.py`. Until then, run the tests with `SILENT_SIGNALS_*` unset.
+- Known flake: see the separate review item below.
 - The dashboard logic tests skip if Node is absent. `.github/workflows/ci.yml` does not install Node explicitly (ubuntu-latest runners normally include it; not verified), so CI may or may not run them.
 - No test calls Open-Meteo unless `RUN_LIVE_TESTS=1` is set. No such run was made.
 
@@ -304,6 +326,14 @@ Scope and limits:
 - This is a point-in-time result and not a guarantee that the dependencies are free of vulnerabilities.
 - `.github/workflows/ci.yml` has no audit step, so nothing re-runs the audit automatically.
 
+### Separate review item: `tests/conftest.py` environment fixture (NOT APPLIED)
+
+- Finding: the `clean_settings_environment` fixture in `tests/conftest.py` clears only four variables, not `SILENT_SIGNALS_CORS_ORIGINS`.
+- Reproduced: with `SILENT_SIGNALS_CORS_ORIGINS` set, 8 tests in `tests/test_config.py` fail; with it unset, 32 pass. There is no application defect.
+- Proposed one-line change: add `SILENT_SIGNALS_CORS_ORIGINS` to `SETTING_VARIABLES` in `tests/conftest.py`.
+- Status: **NOT APPLIED.** `tests/conftest.py` and all tests are untouched. Awaiting owner review and approval. It is not part of the deployment or the docs commit.
+- Workaround: run the tests with `SILENT_SIGNALS_*` unset.
+
 ## Outstanding Operator decisions
 
 | Decision | Owner | Action required |
@@ -311,12 +341,12 @@ Scope and limits:
 | Accept no database | Operator | Confirm the project stays database-free; persistence would need a new approved requirement. |
 | Hosting plan | Operator | Currently Render `plan: free` (stops after inactivity, first request can take about a minute). Decide whether to move to a paid plan. |
 | Frontend host | Operator | Decided in practice: Render static site (https://silent-signals-frontend.onrender.com). Vercel is not used. |
-| Manual browser check of the new site | Operator | Open (task 12.1), substantially covered by the automated headless Chrome run (39/41). A human should still check the landing page, city search, "Use my location", a populated report, the error case, and phone, tablet and desktop widths. |
-| Deploy the landing and favicon fix | Operator | The fix is committed locally only. After push and deploy, verify on production: favicon loads (no 404), and the landing returns after a validation error (pending deploy verification). |
-| `tests/conftest.py` fix | Operator | Approve adding `SILENT_SIGNALS_CORS_ORIGINS` to `SETTING_VARIABLES` (see [Tests](#tests)). |
+| Manual browser check of the new site | Operator | Open (task 12.1). The automated headless Chrome runs (42/42 on `d246fa7`) do not replace it. A human should still open the live site in a normal browser and check the landing page, city search, "Get report", "Use my location", the error case, and phone, tablet and desktop widths, and review the five screenshots not inspected, Safari, Firefox, real devices and the palette's accessibility. |
+| Render frontend auto-deploy | Operator | Earlier frontend deploys lagged behind pushes. Check the auto-deploy setting of `silent-signals-frontend` or trigger deploys manually. Cause unconfirmed; no dashboard access in this record. |
+| `tests/conftest.py` fix | Operator | NOT APPLIED. Review and approve or reject adding `SILENT_SIGNALS_CORS_ORIGINS` to `SETTING_VARIABLES` (see [Separate review item](#separate-review-item-testsconftestpy-environment-fixture-not-applied)). |
 | Audit in CI | Operator | `pip-audit` was run once (0 known vulnerabilities in three runs). Decide whether to add an audit step to CI; none exists. |
 
-Done and no longer outstanding: push and PR authorization (PR #9 merged), committing the research files (tracked since `f8aae3f`), and the push and deploy of the dashboard and redesign (production serves `f9d56c1`).
+Done and no longer outstanding: push and PR authorization (PR #9 merged), committing the research files (tracked since `f8aae3f`), the push and deploy of the dashboard and redesign (deployed as `f9d56c1`), and the push and deploy of the landing and favicon fix (production serves `d246fa7`, verified 2026-12-13).
 
 ## BLOCKED items
 
@@ -325,8 +355,8 @@ Done and no longer outstanding: push and PR authorization (PR #9 merged), commit
 | 13.1 GitHub push and PR | Done (PR #9 merged) | n/a | None. |
 | 13.2 `pip-audit` | Done (2026-12-13, 0 known vulnerabilities; see Dependency audit) | n/a | None. No dependency changes were made. |
 | 13.3 Render deploy | Done | n/a | None. Backend_URL recorded above. |
-| 13.4 Frontend deploy | Done (production serves `f9d56c1`) | n/a | None. Frontend_URL recorded above. |
+| 13.4 Frontend deploy | Done (production serves `d246fa7`) | n/a | None. Frontend_URL recorded above. |
 | 13.5 CORS variable | Done (set by the Operator) | n/a | None. |
-| 13.6 Live verification | Done at header level for `f9d56c1`; automated headless Chrome run done (39/41); manual real-browser check of the new site still open (task 12.1) | Operator | Run the manual check. After deploying the landing and favicon fix, repeat the two failed checks (pending deploy verification). |
+| 13.6 Live verification | Automated checks done for `d246fa7` (hash match, `verify_deployment.py` 5 PASS, CORS, `/report`, headless Chrome 42/42); manual real-browser check of the new site still open (task 12.1) | Operator | Run the manual check in a normal browser. |
 | phase-d tasks 12 and 13 (13.7) | BLOCKED | Operator | Decide whether and when to run the adapted-model evaluation. No result exists. |
 | Docker build check (13.8) | BLOCKED, not attempted | Operator | Make the Docker daemon available or approve a CI-based build check. |
