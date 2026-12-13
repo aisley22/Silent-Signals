@@ -1,26 +1,54 @@
-# Silent Signals: Handoff Report (deployment-and-finalization)
+# Silent Signals: Handoff Report
 
-Branch `feat/deployment-and-finalization` was pushed and merged to `main` (PR #9, merge commit `5fb03f3`). The frontend `config.js` update (`92ddd5d`) is also on `main`.
+Last updated against `main` at `f9d56c1` (equal to `origin/main`), 2026-12-13.
+
+The deployment-and-finalization branch was merged to `main` as PR #9 (merge commit `5fb03f3`). The frontend `config.js` update (`92ddd5d`), the dashboard launch (`d689ae2`) and three later commits (listed under [Changes since the dashboard launch commit d689ae2](#changes-since-the-dashboard-launch-commit-d689ae2)) are also on `main`.
 
 ## Deployment status
 
-**Deployed to production on Render and verified at header level on 2026-12-13.**
+**Production serves repository HEAD `f9d56c1`.** Checked on 2026-12-13 by fetching the production `index.html`, `app.js`, `styles.css` and `config.js` and comparing their hashes with the CRLF-normalized files at `f9d56c1`: all four match.
 
 | Item | Value |
 |---|---|
-| Backend_URL | https://silent-signals-api-hlze.onrender.com |
 | Frontend_URL | https://silent-signals-frontend.onrender.com |
+| Backend_URL | https://silent-signals-api-hlze.onrender.com (`/health` returned ok) |
+| API docs | https://silent-signals-api-hlze.onrender.com/docs |
 | `SILENT_SIGNALS_CORS_ORIGINS` | Set to the Frontend_URL by the Operator in the Render dashboard (not stored in the repository) |
-| Deployed commit | Includes `92ddd5d` |
+| Deployed commit | `f9d56c1` |
 | Database | None (not applicable) |
 
-Details are in [Deployment evidence](#deployment-evidence). The limits of that evidence are listed there too. A real-browser check was observed manually by the operator; no screenshot or console/network capture was recorded.
+Details are in [Deployment evidence](#deployment-evidence), including what was NOT observed.
 
 ## Deployment evidence
 
-Observed on 2026-12-13 against the production URLs above. No secret is involved.
+No secret is involved in any item below.
 
-- `config.js` served by the live frontend contains the backend URL. The frontend root returns 200 and contains `Silent Signals`.
+### Re-verification of `f9d56c1` on 2026-12-13
+
+Done by the orchestrator's verification step against the production URLs:
+
+- Served `index.html`, `app.js`, `styles.css` and `config.js` match the files at `f9d56c1` (CRLF-normalized hashes).
+- `scripts/verify_deployment.py` against production: **5 PASS, exit 0**.
+- CORS preflight `OPTIONS /report` with the frontend origin: 200.
+- `GET /report` returned 200 with 24 hourly rows for each of Mumbai, Delhi and Berlin.
+- `latitude=95` returned 422 `invalid_coordinates`.
+- The Open-Meteo geocoding endpoint (`https://geocoding-api.open-meteo.com/v1/search`) is reachable. The first result for "Mumbai" is 19.07283, 72.88261.
+- A DOM dump of the production page shows the new markup (landing page, city search, "Use my location").
+
+**Not observed by these automated checks:**
+
+- A populated production report in a browser.
+- City-search typing and selection on production.
+- Geolocation ("Use my location").
+- The visual rendering. Screenshots were created but nobody inspected them visually.
+- Mobile on real devices.
+
+**The operator's manual real-browser check of the NEW site (task 12.1 of the frontend-dashboard-polish spec) is still open.** The manual check described below was done on the OLD site, before the redesign.
+
+### Earlier evidence (2026-12-13, before the dashboard and the redesign)
+
+Observed against the same production URLs when the plain first frontend (`92ddd5d`) was deployed.
+
 - `scripts/verify_deployment.py --backend-url https://silent-signals-api-hlze.onrender.com --frontend-url https://silent-signals-frontend.onrender.com`: **5 PASS, exit 0**:
   - `/health`: 200 `{'status': 'ok'}`
   - `/report`: 200 with keys `latitude`, `longitude`, `current`, `hourly`, `warnings`
@@ -30,144 +58,138 @@ Observed on 2026-12-13 against the production URLs above. No secret is involved.
 - CORS preflight `OPTIONS /report` with the frontend origin: 200, allow-origin echoed, allow-methods `GET, OPTIONS`, no `Access-Control-Allow-Credentials`. With a disallowed origin: 400 and no allow-origin.
 - `GET /report?latitude=52.52&longitude=13.41`: 200, 24 hourly entries, 0 warnings, about 1.6 s.
 - Error handling: latitude 95 gives 422 `invalid_coordinates`; non-numeric input gives 422 `invalid_request`; missing parameters give 422; an unknown path gives 404 with the `not_found` envelope. No stack traces or file paths appeared in any body.
-- Real-browser check (observed manually by the operator, not captured): On 2026-12-13 the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console.
+- Real-browser check of the OLD site (observed manually by the operator, not captured): the operator opened the frontend in a real browser and observed that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console.
 - Backend log lines were not captured for this record.
 
 ### Limitations of this evidence
 
-- The real-browser check was manual and not recorded: no screenshot and no console or network capture exist. Backend logs were not captured either.
-- The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute). The local, undeployed frontend waits up to 75 s; the deployed one still waits 30 s.
+- The only real-browser check was manual, was done on the old site, and was not recorded. The new site has had no manual browser check yet. Backend logs were not captured.
+- The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute). The frontend waits up to 75 s and shows a "waking up" notice after 8 s.
 - No authentication and no rate limiting.
 - The `Dockerfile` is unused for this deployment and was not built in this phase.
 - `pip-audit` was run once as a point-in-time check (see [Dependency audit](#dependency-audit-pip-audit)); it is not repeated in CI.
 - The adapted model is unevaluated and contextual AI is deferred. Recommendations remain rules-based.
 - phase-d tasks 12 and 13 are BLOCKED. No research result exists.
 
-## Frontend dashboard polish (local, NOT deployed)
+## Changes since the dashboard launch commit d689ae2
 
-**All changes in this section are LOCAL and uncommitted. Nothing was pushed or deployed.** The production frontend at the Frontend_URL still serves the earlier, plain page. Everything below describes the working tree only.
+`d689ae2` (AaronJJacob2007) launched the first full dashboard (dark theme, city preset buttons). It is the last commit before the changes below.
 
-### What changed
+| Commit | Author | Change |
+|---|---|---|
+| `f8aae3f` | AaronJJacob2007 | Research files `phase_d/` and two `.jsonl` files (`adaption_pilot_training.jsonl`, `silent_signals_contextual_v1.jsonl`) are now TRACKED on `main`. |
+| `ccbc0c7` | Aisley | `README.md` update (project overview and live deployment details). |
+| `f9d56c1` | Aisley | "Botanical Editorial" redesign and dynamic city search (see below). Also edited `tests/test_dashboard_static.py` so `app.js` may contain exactly one external URL string, the geocoding URL. |
 
-Only files under `frontend/` and new test files were touched, plus this file. The backend (`app/`), `frontend/config.js`, `render.yaml`, requirements files, `README.md`, CORS and the API contract are unchanged. `README.md` was not changed. `DEPLOYMENT.md` had exactly one sentence corrected: the frontend report-request wait is now 75 s (a build deployed before the dashboard update still waits 30 s until it is redeployed; remove that parenthetical clause after redeploy).
+What `f9d56c1` changed in the frontend (verified by reading `frontend/index.html`, `app.js` and `styles.css`):
 
-- `frontend/index.html`, `frontend/styles.css`, `frontend/app.js`: rewritten as a dark, responsive dashboard.
-- New tests: `tests/dashboard_harness.js`, `tests/test_dashboard_static.py`, `tests/test_dashboard_pure.py`, `tests/test_dashboard_logic.py`, `tests/test_dashboard_chart_focus.py`.
-- Existing tests were not modified.
+- Theme: ivory `#F5F3EA` background, sage `#E5E9DF` surfaces, forest `#47634F` accent, deep forest `#263A30` text and header. It replaces the earlier dark theme.
+- Landing page: an introduction, three feature cards (air quality, temperature and UV, activity planning) and a data-source line. When a report is shown, a small script hides the landing blocks. They return when the results area shows the empty placeholder again.
+- City search replaces the preset buttons. The browser itself calls `https://geocoding-api.open-meteo.com/v1/search` (6 results, English) after a 350 ms debounce, starting at 2 typed characters. A newer keystroke aborts the stale request, and a request that takes longer than 10 s is aborted with a "timed out" message. Selecting a result fills latitude and longitude and the selected-location label. The user then presses "Get report".
+- The preset buttons are no longer shown. The `#city-presets` container is hidden and `PRESET_CITIES` still exists in `app.js`. The "Use sample location" button is hidden by CSS but kept in the markup so existing tests still work. The coordinate fields remain visible.
+- The backend, `render.yaml`, `config.js` and the API contract did not change.
 
-The page shows: a header with the selected location and last-updated line; city presets, "Use sample location", "Use my location" and manual coordinates; an AQI hero with a circular gauge and the API recommendations; temperature and UV index cards; a 24-hour AQI line chart with best and worst hour; an Outdoor Activity Guide; the existing hourly table; a status region with a Retry button; and a footer disclaimer.
+Not changed in `app.js` by the redesign (verified in the code): the 75 s request timeout (`REQUEST_TIMEOUT_MS`), the 8 s cold-start notice (`COLD_START_DELAY_MS`, message "Our environmental service is waking up. This may take around a minute. Please wait..."), the kind-based Retry button, and the rule that text is inserted with `textContent` (`innerHTML` does not appear in `app.js`).
 
-### Architecture
+## The dashboard as it is now
 
-Plain static HTML, CSS and JavaScript. There is no build step, no bundler, no package manifest, no linter and no formatter, and none was added. `config.js` and `app.js` are classic scripts loaded in that order. No external URL, font, CDN or library is used, and the only network call is `GET /report` on the backend.
+Plain static HTML, CSS and JavaScript: no build step, no bundler, no package manifest. `config.js` and `app.js` are classic scripts loaded in that order. `config.js` sets `API_BASE_URL` to the production backend.
 
-Key parts of `frontend/app.js`:
+The page shows (each item exists in the code at `f9d56c1`):
+
+- A header with the brand, the selected location and a last-updated line.
+- The landing introduction and feature cards described above (shown until a report is displayed).
+- A location panel: "Search for a city", "Use my location" (browser geolocation), latitude and longitude fields, and a "Get report" button.
+- A status area and a Retry button, which appears only for network, timeout and unavailable failures. One click sends one request. There is no automatic retry or polling.
+- Once a report is loaded: an AQI hero with a circular gauge, category and the API recommendations; temperature and UV index cards; a 24-hour AQI line chart with best and worst hour; an Outdoor Activity Guide; the hourly table; warnings from the API if any; and a freshness line.
+- A footer disclaimer: guidance is rule-based and not medical advice. Weather and air-quality data come from Open-Meteo.
+
+Behaviours that remain from the dashboard launch:
+
+- Guide action: the headline is a fixed text per AQI category. The first API recommendation is shown as the reason. Remaining recommendations are listed unchanged.
+- A timing suggestion appears only when a later hour has a strictly lower AQI than the current one.
+- Best and worst hour: on ties the first hour wins.
+- Freshness: the Open-Meteo local reading time as returned (no timezone conversion) and the browser time when the response arrived. Old data is cleared on a new request and on failure.
+- "Use my location" asks the browser for the position and then lets the user submit. The coordinates are sent to the backend only when the user submits.
+
+### Data leaving the browser
+
+- `GET /report` on the backend: the latitude and longitude.
+- City search: the typed query text goes from the browser directly to Open-Meteo's geocoding service. It does not pass through the backend.
+- Open-Meteo is the only data source (plus its geocoding service for city search).
+
+### Key parts of `frontend/app.js`
 
 - Pure functions (exported for tests): `categoryInfo`, `gaugeFraction`, `temperatureIndicator`, `uvIndicator`, `hourLabel`, `findBestWorstHours`, `chartGeometry`, `suggestTiming`, `formatBrowserTime`, `geolocationMessage`, `validateCoordinates`, `buildReportUrl`, and `fetchReport` (with an injectable `fetch` and timeout).
-- DOM builders (text goes in with `textContent`; `innerHTML` is never used; SVG uses `createElementNS`): `renderHero`, `renderGauge`, `renderMetrics`, `renderChartSection`, `renderGuide`, `renderReport`, `renderError`.
-- `initApp(doc, options)` wires presets, geolocation, submit and retry. `options` lets tests inject `fetchImpl`, timers, the clock and timeouts.
-- `PRESET_CITIES` holds the preset coordinates.
+- DOM builders: `renderHero`, `renderGauge`, `renderMetrics`, `renderChartSection`, `renderGuide`, `renderHourly`, `renderWarnings`, `renderReport`, `renderError`. SVG is created with `createElementNS`.
+- `initApp(doc, options)` wires the form, sample button, geolocation, submit and retry, and listens for the `city-selected` event. `options` lets tests inject `fetchImpl`, timers, the clock and timeouts.
+- Two immediately-invoked blocks at the end of the file add the city search and the landing transition.
+- Tests for the dashboard: `tests/dashboard_harness.js`, `tests/test_dashboard_static.py`, `tests/test_dashboard_pure.py`, `tests/test_dashboard_logic.py`, `tests/test_dashboard_chart_focus.py`.
 
 ### How to run locally
 
 1. `python -m http.server 5500 --directory frontend` (from `Silent-Signals`).
-2. IMPORTANT: `frontend/config.js` targets the production backend. That backend's CORS allows only `https://silent-signals-frontend.onrender.com`, so a page on `http://localhost:5500` cannot call it. For a local run, start a local backend with `SILENT_SIGNALS_CORS_ORIGINS=http://localhost:5500` (for example `python -m uvicorn app.api:app --port 8000`) and temporarily point `API_BASE_URL` in `config.js` at `http://localhost:8000`. Revert that edit before committing.
+2. `frontend/config.js` targets the production backend. That backend's CORS allows only `https://silent-signals-frontend.onrender.com`, so a page on `http://localhost:5500` cannot call it. For a local run, start a local backend with `SILENT_SIGNALS_CORS_ORIGINS=http://localhost:5500` (for example `python -m uvicorn app.api:app --port 8000`) and temporarily point `API_BASE_URL` in `config.js` at `http://localhost:8000`. Revert that edit before committing.
 3. Open `http://localhost:5500`.
 
-Without step 2 the page loads but every report request fails with a network error.
+Without step 2 the page loads but every report request fails with a network error. City search does not need the backend.
 
-### Tests
+## Tests
 
-Final counts verified in task 11.1 on 2026-12-13, Python 3.11.9:
+Verified on `f9d56c1` on 2026-12-13 (orchestrator verification step):
 
 | Command | Result |
 |---|---|
 | `python -m pytest` | 1581 passed, 9 skipped |
-| `python -m pytest` over the research test folder plus `tests` (same command as in the earlier table below) | 2428 passed, 9 skipped |
-| `node --check` on `app.js`, `config.js`, `tests/dashboard_harness.js` | passes |
+| `python -m pytest` over the research test folder plus `tests` | 2428 passed, 9 skipped |
+| `node --check` on `frontend/app.js` | passes |
 
-- No build or lint step exists, so none was run.
-- The skips are the same 9 in both runs: 6 live-API tests need `RUN_LIVE_TESTS=1`, 1 live smoke test needs the same, 1 test needs AF_UNIX (not on Windows), and 1 needs PyYAML (missing). The research test folder adds 847 tests with no skips.
-- Intermittent failure seen on the first runs: `tests/test_config.py` reported `cors_origins ('http://localhost:5500',) != ()`. Confirmed cause: the `clean_settings_environment` fixture in `tests/conftest.py` clears only four variables and not `SILENT_SIGNALS_CORS_ORIGINS`, so an ambient value makes `tests/test_config.py::test_empty_means_default` fail (8 failures reproduced in a child process with the variable set; 32 passed without it). The variable lingered in a persistent shell after the local-rehearsal steps. There is no test or app defect, and no test was modified. Recommended separate change (needs approval): add the variable to `SETTING_VARIABLES` in `tests/conftest.py`. Until then, run the tests with `SILENT_SIGNALS_*` unset.
-
-### Demo locations
-
-| Name | Latitude | Longitude |
-|---|---|---|
-| Delhi | 28.6139 | 77.2090 |
-| Mumbai | 19.0760 | 72.8777 |
-| Bengaluru | 12.9716 | 77.5946 |
-| Berlin | 52.5200 | 13.4050 |
-| Sample location | 52.52 | 13.41 |
-
-"Custom location" is used after manual edits. "Use my location" asks the browser for the position (one request, 10 s timeout, nothing stored or sent except the coordinates the user then submits).
-
-### Existing backend dependency
-
-The page depends on the existing `GET /report` endpoint and its response shape. Nothing in the backend was changed for this work.
-
-### Behaviours and decisions
-
-- Request timeout is 75 s (was 30 s). After 8 s without a response the page shows a "backend may be waking up" notice. This covers a Render free-plan cold start.
-- Retry is kind-based: the Retry button appears only for network, timeout and unavailable failures, sends one request per click, and there is no automatic retry or polling.
-- Guide action: the headline is a fixed text per AQI category. The first API recommendation is shown as the reason. Remaining recommendations are listed unchanged.
-- Timing suggestion appears only when a later hour has a strictly lower AQI than the current one.
-- Best and worst hour: on ties the first hour wins.
-- Freshness: the page shows the Open-Meteo local reading time exactly as returned (no timezone conversion) and the browser time when the response arrived. Old data is cleared on a new request and on failure, so no stale report stays visible.
-
-### Verification actually done
-
-Headless Chrome screenshots at 1440, 768 and 375 px width against a LOCAL backend, run from a temporary copy of the frontend. Cases: success, error with retry, and invalid coordinate. Screenshots are kept in `C:\RIU\.tmp-shots` (outside the repository). Defects found in that review and fixed: icon rendering, table header wrapping, gauge centring, and a missing scroll hint on the chart. The chart scroll container is now keyboard-focusable (`tabindex` 0, `role` region, `aria-label` "AQI chart, scrollable", 3 px focus ring). This was verified by a headless Chrome screenshot at 375 px with page `scrollWidth` equal to `clientWidth` (no page-level horizontal overflow).
-
-### NOT verified
-
-- Production rendering of the new UI (it is not deployed).
-- Gauge animation, and hover, focus and keyboard behaviour in a real browser.
-- The reduced-motion setting.
-- The cold-start notice and the geolocation prompt in a real browser.
-- Edge, Safari and real devices.
+- The same 9 skips occur in both runs: 7 need `RUN_LIVE_TESTS=1`, 1 needs AF_UNIX (not available on Windows), 1 needs PyYAML (not installed).
+- Known flake: `tests/test_config.py::test_empty_means_default` (and related cases) fails if `SILENT_SIGNALS_CORS_ORIGINS` is set in the environment. The `clean_settings_environment` fixture in `tests/conftest.py` clears only four variables, not this one. There is no application defect. Recommended separate change (needs approval): add the variable to `SETTING_VARIABLES` in `tests/conftest.py`. Until then, run the tests with `SILENT_SIGNALS_*` unset.
+- The dashboard logic tests skip if Node is absent. `.github/workflows/ci.yml` does not install Node explicitly (ubuntu-latest runners normally include it; not verified), so CI may or may not run them.
+- No test calls Open-Meteo unless `RUN_LIVE_TESTS=1` is set. No such run was made.
 
 ### Known limitations
 
-- No humidity, wind or pollen data: the API does not provide them.
-- The chart scrolls horizontally on narrow screens.
-- The chart shows AQI only; temperature and UV by hour are in the table.
+- Free-plan cold start: the first request after inactivity can take about a minute.
+- No authentication and no rate limiting. The CORS restriction protects browsers only.
 - AQI categories are US-style.
-- Recommendations are rules-based (AQI, temperature, UV). No AI is used. The adapted model is unevaluated and contextual AI remains deferred.
-- `DEPLOYMENT.md` now says the frontend waits 75 seconds, but a build deployed before the dashboard update still waits 30 s until it is redeployed.
-- The dashboard logic tests skip if Node is absent. `.github/workflows/ci.yml` does not install Node explicitly (ubuntu-latest runners normally include it; not verified), so CI may or may not run them.
+- The rules use AQI, temperature and UV only. No humidity, wind or pollen data.
+- The chart shows AQI only and scrolls horizontally on narrow screens.
+- The page has not been checked in Edge, Safari or on real devices, and reduced-motion, keyboard and geolocation behaviour has not been checked in a real browser on the new design.
+- Recommendations are rules-based. No AI is used. The adapted model is unevaluated and contextual AI remains deferred.
 
-### Three-minute demo script
+## Contributors
+
+`git log` shows commits under three author names. AaronJJacob2007 (30 commits) and "Aaron Jacob" (9 commits) appear to be the same person on different git identities (not verified). Their commits include the deployment configuration, the deployment evidence documents, the dashboard launch (`d689ae2`) and the research files (`f8aae3f`). Aisley has 3 commits: the README update (`ccbc0c7`), the Botanical Editorial redesign with city search (`f9d56c1`) and the repository's initial commit (`8531fd5`, 2026-12-11). PRs #8 and #9 were merged from branches under the `aisley22` GitHub account.
+
+## Three-minute demo script
+
+Before the demo: open `https://silent-signals-api-hlze.onrender.com/health` 2 to 3 minutes earlier so the free-plan backend is awake.
 
 | Time | Beat |
 |---|---|
-| 0:00 | Open the page. Point out the wake-up warning if the backend is cold. Open the backend `/health` URL 2 to 3 minutes before so it is warm. |
-| 0:20 | Show the four presets and the sample location. |
-| 0:35 | Select Delhi and submit. |
-| 0:55 | Hero and gauge: AQI, category, headline, recommendations. |
-| 1:15 | Temperature and UV cards. |
-| 1:35 | 24-hour chart: hover or focus a point, then best and worst hour. |
-| 2:05 | Outdoor Activity Guide, then the footer disclaimer. |
-| 2:25 | Error case: enter latitude 95 and submit; show the clear message. |
-| 2:40 | State plainly: recommendations are rules-based, AI is deferred, and the adapted model is unevaluated. |
+| 0:00 | Open the frontend. Show the landing page and the three feature cards. |
+| 0:20 | Type "Mumbai" in "Search for a city". Wait for the results, then select one. Point out that the typed text goes to Open-Meteo's geocoding service from the browser. |
+| 0:45 | Press "Get report". If the waking-up notice appears, say that the free plan sleeps and wait. |
+| 1:05 | Hero and gauge: AQI, category, headline, recommendations. |
+| 1:25 | Temperature and UV cards. |
+| 1:45 | 24-hour chart with best and worst hour, then the Outdoor Activity Guide. |
+| 2:05 | Click "Use my location" (the browser asks permission). Say that coordinates are sent only when you submit. |
+| 2:20 | Error case: type latitude 95 with any longitude and submit; show the clear message (the API answers 422 `invalid_coordinates`). |
+| 2:40 | State plainly: recommendations are rules-based on AQI, temperature and UV. Contextual AI is deferred and the adapted model is unevaluated. |
 | 3:00 | End. |
 
 ### Fallback if the Render backend is cold or unavailable
 
 1. Open the backend `/health` URL 2 to 3 minutes before the demo to wake it.
 2. If the page shows the waking-up notice, wait, then press Retry once.
-3. If it is still down, show the screenshots in `C:\RIU\.tmp-shots`, or run the local rehearsal (local backend as above).
-4. Do not claim live data when showing screenshots or a local run.
-
-### BLOCKED items for this work (Operator)
-
-- Final manual check in a real browser at phone, tablet and desktop widths.
-- Approval to commit (branch and file list).
-- Approval to push and deploy the static site.
+3. If it is still down, run the local rehearsal (local backend, see [How to run locally](#how-to-run-locally)).
+4. Do not present screenshots or a local run as live data. Say which one you are showing.
 
 ## Premise corrections
 
-- No frontend existed before this phase. A static frontend (`frontend/`) was added in this phase.
+- No frontend existed before the deployment phase. A static frontend (`frontend/`) was added then.
 - The project has no database. None was added.
 - Recommendations are produced by fixed rules from AQI, temperature and UV index.
 - Contextual AI integration is deferred. The adapted model is unevaluated.
@@ -177,7 +199,7 @@ Headless Chrome screenshots at 1440, 768 and 375 px width against a LOCAL backen
 
 ## Test results (earlier deployment phase, task 11.1, 2026-12-13, Python 3.11.9)
 
-These counts are from before the dashboard polish. Current counts are under [Frontend dashboard polish](#frontend-dashboard-polish-local-not-deployed).
+Historical counts from before the dashboard. Current counts are under [Tests](#tests).
 
 | Command | Result |
 |---|---|
@@ -185,14 +207,11 @@ These counts are from before the dashboard polish. Current counts are under [Fro
 | `python -m pytest` | 1321 passed, 9 skipped |
 | `python -m pytest phase_d tests` | 2168 passed, 9 skipped |
 
-- The earlier baseline for `phase_d tests` was 1,578 passed, 8 skipped. The count became 2168 passed after the new tests in this phase were added.
-- The 9th skip is a `render.yaml` parity test, skipped because PyYAML is not installed.
 - No `RUN_LIVE_TESTS=1` run was made and no automated test calls Open-Meteo.
-- Limitation (task 4.7): frontend logic tests run in `tests/test_frontend_logic.py` with `tests/frontend_logic_harness.js`. See those files for how `app.js` functions are exercised.
 
-## Local rehearsal (observed output)
+## Local rehearsal (historical output)
 
-Setup: backend `C:\RIU\.venv-ss\Scripts\python -m uvicorn app.api:app --port 8000` with `SILENT_SIGNALS_CORS_ORIGINS=http://localhost:5500`; static server `python -m http.server 5500 --directory frontend`. `frontend/config.js` was not edited (still `const API_BASE_URL = "";`). No browser was available, so the page was not loaded in a browser and no browser console check was made. The `/report` calls reached the live Open-Meteo service. Both processes were stopped afterwards (ports 8000 and 5500 no longer respond).
+Recorded during the deployment phase, before the dashboard. Setup: backend `uvicorn app.api:app --port 8000` with `SILENT_SIGNALS_CORS_ORIGINS=http://localhost:5500`; static server `python -m http.server 5500 --directory frontend`. No browser was available, so the page was not loaded in a browser. The `/report` calls reached the live Open-Meteo service. Both processes were stopped afterwards.
 
 `python scripts/verify_deployment.py --backend-url http://localhost:8000 --frontend-url http://localhost:5500` (exit status 0):
 
@@ -226,33 +245,23 @@ GET /report?latitude=95&longitude=13.41 -> 422
 
 1. Terminal A (in `Silent-Signals`): `$env:SILENT_SIGNALS_CORS_ORIGINS="http://localhost:5500"; python -m uvicorn app.api:app --port 8000`
 2. Terminal B: `python -m http.server 5500 --directory frontend`
-3. Production URLs are listed under Deployment status; this script is for local use (the dashboard polish section has the updated page walkthrough). To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. (For production, the operator observed the same steps manually on 2026-12-13; see Deployment evidence.)
+3. Temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), open `http://localhost:5500`, search for a city, select it and press "Get report". For the production page, see the [demo script](#three-minute-demo-script).
 4. Error case: `GET http://localhost:8000/report?latitude=95&longitude=13.41` returns 422 with `invalid_coordinates`.
 5. Script check: `python scripts/verify_deployment.py --backend-url http://localhost:8000 --frontend-url http://localhost:5500`
 
-## Files added and changed in the phase
+## Files added and changed
 
-Modified:
-- `.gitignore`
-- `PROJECT_STATUS.md`
-- `README.md`
-- `app/api.py` (CORS wiring only)
-- `app/config.py` (`cors_origins` setting and parser)
+Deployment phase (PR #9, merged): modified `.gitignore`, `PROJECT_STATUS.md`, `README.md`, `app/api.py` (CORS wiring only), `app/config.py` (`cors_origins` setting and parser). Added `.env.example`, `DEPLOYMENT.md`, `render.yaml`, `HANDOFF.md`, `frontend/` (`index.html`, `styles.css`, `config.js`, `app.js`), `scripts/verify_deployment.py`, and the tests `tests/frontend_logic_harness.js`, `tests/test_api_cors.py`, `tests/test_cors_config.py`, `tests/test_error_response_hygiene.py`, `tests/test_frontend_contract.py`, `tests/test_frontend_logic.py`, `tests/test_frontend_static.py`, `tests/test_internal_error_hiding.py`, `tests/test_production_safety.py`, `tests/test_readme_rules_sync.py`, `tests/test_render_yaml.py`, `tests/test_repo_hygiene.py`, `tests/test_verify_deployment.py`.
 
-Added (now committed and merged in PR #9):
-- `.env.example`, `DEPLOYMENT.md`, `render.yaml`, `HANDOFF.md`
-- `frontend/` (`index.html`, `styles.css`, `config.js`, `app.js`)
-- `scripts/verify_deployment.py`
-- `tests/frontend_logic_harness.js`
-- `tests/test_api_cors.py`, `tests/test_cors_config.py`, `tests/test_error_response_hygiene.py`, `tests/test_frontend_contract.py`, `tests/test_frontend_logic.py`, `tests/test_frontend_static.py`, `tests/test_internal_error_hiding.py`, `tests/test_production_safety.py`, `tests/test_readme_rules_sync.py`, `tests/test_render_yaml.py`, `tests/test_repo_hygiene.py`, `tests/test_verify_deployment.py`
+Dashboard (`d689ae2`): rewrote `frontend/index.html`, `styles.css`, `app.js` and added the dashboard tests listed above. Later changes are in [Changes since the dashboard launch commit d689ae2](#changes-since-the-dashboard-launch-commit-d689ae2).
 
-Untracked but NOT part of this phase and not to be staged: `adaption_pilot_training.jsonl`, `phase_d/`, `silent_signals_contextual_v1.jsonl`.
+Research files `adaption_pilot_training.jsonl`, `phase_d/` and `silent_signals_contextual_v1.jsonl` are tracked on `main` since `f8aae3f`. They are not part of the deployed app, and `tests/test_repo_hygiene.py` checks that the deployment files do not reference them. Their evaluation is blocked (see below).
 
 The `Dockerfile` is unchanged, is not used for this deployment, and has not been built (Docker daemon unavailable).
 
 ## Dependency audit (pip-audit)
 
-Task 13.2 is done. `pip-audit` was run on 2026-12-13 (local clock, India Standard Time, about 08:28 to 08:31) in a throwaway virtual environment outside the repository (`C:\RIU\.venv-audit`). No dependency, application code, `render.yaml`, configuration or test file was changed, because no vulnerability was reported and none was needed.
+Task 13.2 is done. `pip-audit` was run on 2026-12-13 (local clock, India Standard Time, about 08:28 to 08:31) in a throwaway virtual environment outside the repository. No dependency, application code, `render.yaml`, configuration or test file was changed, because no vulnerability was reported and none was needed.
 
 | Run | Input | Packages audited | Known vulnerabilities |
 |---|---|---|---|
@@ -261,7 +270,7 @@ Task 13.2 is done. `pip-audit` was run on 2026-12-13 (local clock, India Standar
 | C | pip freeze of the local test venv, with `--no-deps --disable-pip` | 30 | 0 |
 
 - Tool: `pip-audit` 2.10.1. The audit environment used Python 3.11.9. Production (`render.yaml`, `PYTHON_VERSION`) uses Python 3.12.10, so the audited sets are not the production environment.
-- The date comes from file timestamps of the run outputs, the `pip-audit` install time (08:23 the same day) and the system clock, which agree.
+- The requirements files, `constraints-lowest.txt`, `render.yaml` and the CI workflow are unchanged between `d689ae2` and `f9d56c1` (checked with `git diff`). The audit was not repeated after those commits.
 
 Scope and limits:
 
@@ -271,6 +280,7 @@ Scope and limits:
 - The freeze in run C is not hash-pinned. `pip-audit` warned about this for `--no-deps`.
 - This is a point-in-time result and not a guarantee that the dependencies are free of vulnerabilities.
 - `.github/workflows/ci.yml` has no audit step, so nothing re-runs the audit automatically.
+
 ## Outstanding Operator decisions
 
 | Decision | Owner | Action required |
@@ -278,21 +288,21 @@ Scope and limits:
 | Accept no database | Operator | Confirm the project stays database-free; persistence would need a new approved requirement. |
 | Hosting plan | Operator | Currently Render `plan: free` (stops after inactivity, first request can take about a minute). Decide whether to move to a paid plan. |
 | Frontend host | Operator | Decided in practice: Render static site (https://silent-signals-frontend.onrender.com). Vercel is not used. |
-| Push and PR authorization | Operator | Done. The branch was pushed and PR #9 was merged to `main`. |
-| Commit research files | Operator | Decide whether `adaption_pilot_training.jsonl`, `phase_d/`, `silent_signals_contextual_v1.jsonl` are committed. They are not staged now. |
-| Run `pip-audit` | Operator | Done on 2026-12-13 (0 known vulnerabilities in three runs). Decide whether to add an audit step to CI; none exists. |
+| Manual browser check of the new site | Operator | Open (task 12.1). Check the landing page, city search and selection, "Use my location", a populated report, the error case, and phone, tablet and desktop widths. |
+| `tests/conftest.py` fix | Operator | Approve adding `SILENT_SIGNALS_CORS_ORIGINS` to `SETTING_VARIABLES` (see [Tests](#tests)). |
+| Audit in CI | Operator | `pip-audit` was run once (0 known vulnerabilities in three runs). Decide whether to add an audit step to CI; none exists. |
+
+Done and no longer outstanding: push and PR authorization (PR #9 merged), committing the research files (tracked since `f8aae3f`), and the push and deploy of the dashboard and redesign (production serves `f9d56c1`).
 
 ## BLOCKED items
 
-| Task | Owner | Exact action required |
-|---|---|---|
 | Task | Status | Owner | Exact action required |
 |---|---|---|---|
 | 13.1 GitHub push and PR | Done (PR #9 merged) | n/a | None. |
 | 13.2 `pip-audit` | Done (2026-12-13, 0 known vulnerabilities; see Dependency audit) | n/a | None. No dependency changes were made. |
 | 13.3 Render deploy | Done | n/a | None. Backend_URL recorded above. |
-| 13.4 Frontend deploy | Done (`92ddd5d`) | n/a | None. Frontend_URL recorded above. |
+| 13.4 Frontend deploy | Done (production serves `f9d56c1`) | n/a | None. Frontend_URL recorded above. |
 | 13.5 CORS variable | Done (set by the Operator) | n/a | None. |
-| 13.6 Live verification | Done (header level and manual real-browser check by the operator) | n/a | None. No screenshot or console/network capture was recorded. |
+| 13.6 Live verification | Done at header level for `f9d56c1`; manual real-browser check of the new site still open (task 12.1) | Operator | Run the manual check. No screenshot or console/network capture of the new site was recorded. |
 | phase-d tasks 12 and 13 (13.7) | BLOCKED | Operator | Decide whether and when to run the adapted-model evaluation. No result exists. |
 | Docker build check (13.8) | BLOCKED, not attempted | Operator | Make the Docker daemon available or approve a CI-based build check. |

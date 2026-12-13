@@ -1,6 +1,6 @@
 # Silent Signals deployment runbook
 
-**Status: deployed on Render and verified at header level on 2026-12-13.** Backend_URL: `https://silent-signals-api-hlze.onrender.com`. Frontend_URL: `https://silent-signals-frontend.onrender.com`. `SILENT_SIGNALS_CORS_ORIGINS` is set to the Frontend_URL in the Render dashboard (by the Operator; it is not stored in the repository). The evidence and its limits (including a manual real-browser check by the operator, not captured) are in [HANDOFF.md](HANDOFF.md#deployment-evidence).
+**Status: deployed on Render. On 2026-12-13 production was verified to serve repository HEAD `f9d56c1` (the Botanical Editorial dashboard with city search), at header and DOM level only. A manual real-browser check of the new site is still open.** Backend_URL: `https://silent-signals-api-hlze.onrender.com`. Frontend_URL: `https://silent-signals-frontend.onrender.com`. `SILENT_SIGNALS_CORS_ORIGINS` is set to the Frontend_URL in the Render dashboard (by the Operator; it is not stored in the repository). The evidence and its limits (including an earlier manual real-browser check of the old site by the operator, not captured) are in [HANDOFF.md](HANDOFF.md#deployment-evidence).
 
 The rest of this document is the generic runbook. Every `<...>` placeholder below stands for a value you read from the hosting dashboard when you repeat the steps, for example in a new environment. Do not treat a deployment as successful until the connectivity check and browser check in [Verify the deployment](#verify-the-deployment) pass.
 
@@ -53,7 +53,7 @@ Then run [Verify the deployment](#verify-the-deployment).
 
 ### Free plan and cold starts
 
-`render.yaml` uses `plan: free` for the backend. Free web services stop after about 15 minutes without inbound traffic, and the first request after a stop can take about a minute while the service starts ([Render docs: Your First Render Deploy](https://render.com/docs/your-first-deploy)). The frontend then shows its loading state, and the first `/report` request may be slow or time out in the browser (the frontend waits 75 seconds and shows a "waking up" notice after 8 seconds; a build deployed before the dashboard update waits 30 seconds until redeployed). Reload and retry once the service is awake.
+`render.yaml` uses `plan: free` for the backend. Free web services stop after about 15 minutes without inbound traffic, and the first request after a stop can take about a minute while the service starts ([Render docs: Your First Render Deploy](https://render.com/docs/your-first-deploy)). The frontend then shows its loading state, and the first `/report` request may be slow or time out in the browser (the frontend waits 75 seconds and shows a "waking up" notice after 8 seconds). Reload and retry once the service is awake.
 
 **Outstanding Operator decision:** whether to keep the free plan or move the backend to a paid plan that does not stop. Change `plan` in `render.yaml` if you decide to move.
 
@@ -87,7 +87,7 @@ In a second terminal, serve the frontend on port 5500:
 python -m http.server 5500 --directory frontend
 ```
 
-For the page to reach the local API, set `API_BASE_URL` in `frontend/config.js` to `"http://localhost:8000"` for the rehearsal, then open `http://localhost:5500` in a browser and submit coordinates. Restore `config.js` to the intended value before you commit. Production needs only that one file edited and committed.
+For the page to reach the local API, set `API_BASE_URL` in `frontend/config.js` to `"http://localhost:8000"` for the rehearsal, then open `http://localhost:5500` in a browser, select a city (city search needs internet access to Open-Meteo's geocoding service) or type coordinates, and submit. Restore `config.js` to the intended value before you commit. Production needs only that one file edited and committed.
 
 ## Verify the deployment
 
@@ -123,7 +123,7 @@ python scripts/verify_deployment.py --backend-url https://silent-signals-api-hlz
 
 ### Browser check
 
-Open the Frontend_URL, submit the sample coordinates, and confirm the report renders and the browser developer tools console shows no CORS error. Record the script output and this observation as deployment evidence, with no secret. For the production deployment the operator did this manually on 2026-12-13 and observed a successful report; no screenshot or console capture was recorded (see [HANDOFF.md](HANDOFF.md#deployment-evidence)).
+Open the Frontend_URL, search for a city (for example "Mumbai") and select a result, or type coordinates, press "Get report", and confirm the report renders and the browser developer tools console shows no CORS error. The city search calls `https://geocoding-api.open-meteo.com/v1/search` directly from the browser, so it needs no backend setting. Record the script output and this observation as deployment evidence, with no secret. On 2026-12-13 the operator did a manual check of the OLD site and observed a successful report, with no screenshot or console capture. The manual check of the current site (`f9d56c1`) is still open (see [HANDOFF.md](HANDOFF.md#deployment-evidence)).
 
 ## Logs
 

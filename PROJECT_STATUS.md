@@ -2,50 +2,74 @@
 
 Status of Silent Signals after Phases A, B and C. Everything below was checked against the repository, the test runs and the GitHub Actions results listed in [Verification](#verification). Items that were not run or not verified are listed in [Not verified](#not-verified) and [Outstanding limitations](#outstanding-limitations).
 
-- Date of this snapshot: 2026-12-12
-- Baseline: `main` at `f3bda4b` (merge of PR #5, which added this file), identical to `origin/main`
+- Date of the Phase A to C snapshot: 2026-12-12. Updated 2026-12-13 for the deployment, the dashboard and the redesign.
+- Current state: `main` at `f9d56c1`, equal to `origin/main`, and served by production (see [Deployment and finalization phase](#deployment-and-finalization-phase)). The Phase A to C sections below describe `f3bda4b` (merge of PR #5, which added this file) and were not re-measured.
 - Verification results were added on 2026-12-12: the offline suite re-run on `f3bda4b`, CI runs #6 and #7, and a one-time local Docker build and run (see [Docker image verification](#docker-image-verification))
 - How to run and use the project: see [README.md](README.md)
-- The snapshot above and the tables below describe the state after Phases A to C. The phase added afterwards is described in [Deployment and finalization phase](#deployment-and-finalization-phase). Test counts in the older sections are historical and were not re-measured for the newer phase, except as stated there.
+- The snapshot above and the tables below describe the state after Phases A to C. The phase added afterwards is described in [Deployment and finalization phase](#deployment-and-finalization-phase). Test counts in the older sections are historical. Current counts are in [Deployment and finalization phase](#deployment-and-finalization-phase).
 
 ## Deployment and finalization phase
 
 Work for this phase was done on the branch `feat/deployment-and-finalization` and merged to `main` as PR #9 (`5fb03f3`). The frontend `config.js` update (`92ddd5d`) followed.
 
-**Deployed on Render and verified at header level on 2026-12-13.** Backend: https://silent-signals-api-hlze.onrender.com. Frontend: https://silent-signals-frontend.onrender.com. The Operator set `SILENT_SIGNALS_CORS_ORIGINS` to the frontend URL in the Render dashboard. `scripts/verify_deployment.py` gave 5 PASS (exit 0). A preflight with the frontend origin returned 200 with the origin echoed, `GET, OPTIONS` allowed and no credentials header; a disallowed origin returned 400 with no allow-origin. `/report` for 52.52, 13.41 returned 200 with 24 hourly entries and 0 warnings in about 1.6 s. Invalid input returned the expected 422 and 404 envelopes without stack traces or paths. There is no database. Full evidence is in [HANDOFF.md](HANDOFF.md#deployment-evidence).
+**Deployed on Render. Production serves repository HEAD `f9d56c1` (served `index.html`, `app.js`, `styles.css` and `config.js` match the CRLF-normalized files at that commit; checked 2026-12-13).** Backend: https://silent-signals-api-hlze.onrender.com. Frontend: https://silent-signals-frontend.onrender.com. The Operator set `SILENT_SIGNALS_CORS_ORIGINS` to the frontend URL in the Render dashboard. `scripts/verify_deployment.py` gave 5 PASS (exit 0). A preflight with the frontend origin returned 200 with the origin echoed, `GET, OPTIONS` allowed and no credentials header; a disallowed origin returned 400 with no allow-origin. `/report` for 52.52, 13.41 returned 200 with 24 hourly entries and 0 warnings in about 1.6 s. Invalid input returned the expected 422 and 404 envelopes without stack traces or paths. There is no database. Full evidence is in [HANDOFF.md](HANDOFF.md#deployment-evidence).
 
-Real-browser check, observed manually by the operator (not captured): On 2026-12-13 the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console.
+Real-browser check of the OLD site, observed manually by the operator (not captured): On 2026-12-13, before the redesign, the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console. **The manual real-browser check of the current site (`f9d56c1`) is still open (task 12.1).**
+
+Re-verification of `f9d56c1` on 2026-12-13: `scripts/verify_deployment.py` gave 5 PASS (exit 0); the CORS preflight for the frontend origin returned 200; `/report` returned 200 with 24 hourly rows for Mumbai, Delhi and Berlin; `latitude=95` returned 422 `invalid_coordinates`; the Open-Meteo geocoding endpoint was reachable; a DOM dump of the production page shows the new markup. Not observed: a populated production report in a browser, city-search typing and selection on production, geolocation, the visual rendering (screenshots were created but not inspected), and mobile on real devices.
 
 Limits of this verification: backend logs were not captured. The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was run once as a point-in-time check (0 known vulnerabilities, see [Dependency audit](#dependency-audit-pip-audit)), the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
 
 What the phase added in the repository:
 
-- **Static frontend** in `frontend/` (`index.html`, `styles.css`, `config.js`, `app.js`): plain HTML, CSS and JavaScript, no build step. It calls `GET /report` on the API base URL set in `frontend/config.js` (empty by default) and renders the result with `textContent` only. Frontend tests are in `tests/test_frontend_static.py` and `tests/test_frontend_contract.py`.
+- **Static frontend** in `frontend/` (`index.html`, `styles.css`, `config.js`, `app.js`): plain HTML, CSS and JavaScript, no build step. It calls `GET /report` on the API base URL set in `frontend/config.js` (the production backend URL since `92ddd5d`) and renders the result with `textContent` only. Frontend tests are in `tests/test_frontend_static.py` and `tests/test_frontend_contract.py`.
 - **CORS setting** `SILENT_SIGNALS_CORS_ORIGINS`: a comma-separated list of exact browser origins. When it is unset or blank, CORS is off and no CORS headers are sent. When it is set, `app/api.py` adds Starlette's `CORSMiddleware` with the configured origins, methods `GET` and `OPTIONS` only, and credentials not allowed. A wildcard (`*`), an entry without `http://` or `https://`, and an entry with a path, query or fragment are rejected. An invalid value stops the server at startup, like the other `SILENT_SIGNALS_*` settings. Changes were limited to `app/config.py` and the CORS wiring in `app/api.py`. Tests are in `tests/test_cors_config.py` and `tests/test_api_cors.py`.
 - **Deployment configuration**: `render.yaml` (one web service and one static site, with `SILENT_SIGNALS_CORS_ORIGINS` set in the Render dashboard rather than stored in the repository), `.env.example`, and `scripts/verify_deployment.py` (a standard-library check script, tested against an injected fake fetcher). Tests: `tests/test_render_yaml.py`, `tests/test_verify_deployment.py`, `tests/test_repo_hygiene.py`.
 - **Still no database.** The service has no database and stores nothing. Each `/report` request fetches fresh data from Open-Meteo. Recommendations remain rule-based.
 - `Dockerfile` is unchanged. No Docker command was run in this phase.
 
-Test results observed at the checkpoint after the configuration and security tasks (Python 3.11.9):
+Test results at the checkpoint after the configuration and security tasks (historical, Python 3.11.9):
 
 | Command | Result |
 | --- | --- |
 | `python -m pytest` | 1314 passed, 9 skipped |
 | `python -m pytest phase_d tests` | 2161 passed, 9 skipped |
 
-No test count has been measured since that checkpoint. The full regression run (task 11.1) has not been done, so no final count for this phase is stated here. These runs made no request to Open-Meteo and did not set `RUN_LIVE_TESTS`.
+Current counts, verified on `f9d56c1` on 2026-12-13 (Windows):
 
-Done since the checkpoint above: the branch was pushed and merged (PR #9), the backend and frontend were deployed to Render, `SILENT_SIGNALS_CORS_ORIGINS` was set, and `scripts/verify_deployment.py` was run against production. The final regression counts are in [HANDOFF.md](HANDOFF.md).
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 1581 passed, 9 skipped |
+| `python -m pytest` over the research test folder plus `tests` | 2428 passed, 9 skipped |
+| `node --check frontend/app.js` | passes |
+
+The same 9 skips occur in both runs: 7 need `RUN_LIVE_TESTS=1`, 1 needs AF_UNIX (not on Windows), 1 needs PyYAML (not installed). These runs made no request to Open-Meteo and did not set `RUN_LIVE_TESTS`. Known flake: `tests/test_config.py` fails if `SILENT_SIGNALS_CORS_ORIGINS` is set in the environment, because the `clean_settings_environment` fixture in `tests/conftest.py` does not clear it. Recommended fix (needs approval): add the variable to `SETTING_VARIABLES` there. Run the tests with `SILENT_SIGNALS_*` unset until then. The dashboard logic tests need Node, and `.github/workflows/ci.yml` does not install it explicitly, so CI may or may not run them (not verified).
+
+Done since the checkpoint above: the branch was pushed and merged (PR #9), the backend and frontend were deployed to Render, `SILENT_SIGNALS_CORS_ORIGINS` was set, and `scripts/verify_deployment.py` was run against production. See [HANDOFF.md](HANDOFF.md) for the evidence and the demo script.
 
 Not done in this phase and still pending:
 
 - A Docker build check and the phase D adapted-model evaluation. The dependency audit (`pip-audit`) was done; see [Dependency audit](#dependency-audit-pip-audit).
 
+## Changes since the dashboard launch commit d689ae2
+
+`d689ae2` (AaronJJacob2007) launched the first full dashboard (dark theme, city preset buttons, AQI hero and gauge, metric cards, 24-hour chart, activity guide, freshness line, retry). Later commits on `main`, all deployed:
+
+| Commit | Author | Change |
+| --- | --- | --- |
+| `f8aae3f` | AaronJJacob2007 | Research files `phase_d/`, `adaption_pilot_training.jsonl` and `silent_signals_contextual_v1.jsonl` are now tracked on `main`. They are not part of the deployed app, and their evaluation is still blocked. |
+| `ccbc0c7` | Aisley | `README.md` update (project overview and live deployment details). |
+| `f9d56c1` | Aisley | "Botanical Editorial" redesign (ivory `#F5F3EA`, sage `#E5E9DF`, forest `#47634F`, deep forest `#263A30`), a landing page with a landing-to-dashboard transition, and dynamic city search. `tests/test_dashboard_static.py` was edited to allow exactly one external URL string in `app.js`. |
+
+City search: the browser calls `https://geocoding-api.open-meteo.com/v1/search` directly (350 ms debounce, stale requests aborted, 10 s timeout). The typed query therefore goes to Open-Meteo's geocoding service, not through the backend. Selecting a result fills the coordinates, and the user then presses "Get report". The preset buttons are no longer shown, and the "Use sample location" button is hidden by CSS but kept in the markup for tests. The request timeout (75 s) and the 8 s cold-start notice are unchanged. Backend, `render.yaml`, `config.js` and the API contract did not change.
+
+Contributors (from `git log`): AaronJJacob2007 and "Aaron Jacob" (apparently one person on two git identities, not verified) and Aisley.
+
 ## Summary
 
 | Area | State |
 | --- | --- |
-| Offline test suite | 731 passed, 8 skipped, 0 failed (local run on `main` at `f3bda4b`) |
+| Offline test suite | 1581 passed, 9 skipped (`python -m pytest` on `main` at `f9d56c1`, 2026-12-13). Historical: 731 passed, 8 skipped at `f3bda4b` |
 | Python versions | 3.11.9 and 3.12.10 locally, 3.11 and 3.12 in CI. The Docker image uses Python 3.12.16 |
 | CI (GitHub Actions) | `test (3.11)`, `test (3.12)` and `lowest-bounds` all pass on `main` (run #7, `f3bda4b`) |
 | Live API tests | Opt-in. Written, never run |
@@ -146,7 +170,7 @@ Five optional environment variables, with defaults: `SILENT_SIGNALS_AIR_QUALITY_
 
 ### Tests (`tests/`)
 
-- 23 test files and four helper modules (`conftest.py`, `http_fakes.py`, `network_guard.py`, `live_support.py`).
+- At `f3bda4b`: 23 test files and four helper modules (`conftest.py`, `http_fakes.py`, `network_guard.py`, `live_support.py`).
 - Pure unit tests, tests with the pipeline replaced, tests with only `requests.get` replaced (saved real responses in `tests/fixtures/`), golden and contract tests, network-guard tests, and opt-in live tests. The README has a table of what each file fakes.
 - `pytest.ini` sets `pythonpath = .`, so both `pytest` and `python -m pytest` work, and registers the markers `live` and `expects_blocked_network`.
 
@@ -241,7 +265,7 @@ Scope and limits:
 - `.github/workflows/ci.yml` has no audit step, so nothing re-runs the audit automatically.
 ### Repository state
 
-`main` is `f3bda4b`, level with `origin/main`. History has five merge commits (PR #1 to #5). The branches of PRs #1 to #5 were deleted on GitHub after merging (checked with git ls-remote).
+At the time of the Phase A to C snapshot, `main` was `f3bda4b`, level with `origin/main`, with five merge commits (PR #1 to #5), and the branches of PRs #1 to #5 had been deleted on GitHub after merging (checked with git ls-remote). Since then `main` has advanced to `f9d56c1` (see above).
 
 ## Not verified
 
@@ -288,4 +312,4 @@ From the repository root, with `pip install -r requirements-dev.txt`:
 python -m pytest -rs
 ```
 
-Expected on Python 3.11 or 3.12: 731 passed, 8 skipped (the AF_UNIX test runs on platforms that support it). To run the live tests, which make at most four real Open-Meteo requests, see the Live tests section of the README.
+Result at `f9d56c1` on Windows: 1581 passed, 9 skipped (731 passed, 8 skipped at `f3bda4b`; the AF_UNIX test runs on platforms that support it). To run the live tests, which make at most four real Open-Meteo requests, see the Live tests section of the README.
