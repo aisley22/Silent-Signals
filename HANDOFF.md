@@ -36,12 +36,134 @@ Observed on 2026-12-13 against the production URLs above. No secret is involved.
 ### Limitations of this evidence
 
 - The real-browser check was manual and not recorded: no screenshot and no console or network capture exist. Backend logs were not captured either.
-- The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute).
+- The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute). The local, undeployed frontend waits up to 75 s; the deployed one still waits 30 s.
 - No authentication and no rate limiting.
 - The `Dockerfile` is unused for this deployment and was not built in this phase.
 - `pip-audit` was run once as a point-in-time check (see [Dependency audit](#dependency-audit-pip-audit)); it is not repeated in CI.
 - The adapted model is unevaluated and contextual AI is deferred. Recommendations remain rules-based.
 - phase-d tasks 12 and 13 are BLOCKED. No research result exists.
+
+## Frontend dashboard polish (local, NOT deployed)
+
+**All changes in this section are LOCAL and uncommitted. Nothing was pushed or deployed.** The production frontend at the Frontend_URL still serves the earlier, plain page. Everything below describes the working tree only.
+
+### What changed
+
+Only files under `frontend/` and new test files were touched, plus this file. The backend (`app/`), `frontend/config.js`, `render.yaml`, requirements files, `README.md`, CORS and the API contract are unchanged. `README.md` was not changed. `DEPLOYMENT.md` had exactly one sentence corrected: the frontend report-request wait is now 75 s (a build deployed before the dashboard update still waits 30 s until it is redeployed; remove that parenthetical clause after redeploy).
+
+- `frontend/index.html`, `frontend/styles.css`, `frontend/app.js`: rewritten as a dark, responsive dashboard.
+- New tests: `tests/dashboard_harness.js`, `tests/test_dashboard_static.py`, `tests/test_dashboard_pure.py`, `tests/test_dashboard_logic.py`, `tests/test_dashboard_chart_focus.py`.
+- Existing tests were not modified.
+
+The page shows: a header with the selected location and last-updated line; city presets, "Use sample location", "Use my location" and manual coordinates; an AQI hero with a circular gauge and the API recommendations; temperature and UV index cards; a 24-hour AQI line chart with best and worst hour; an Outdoor Activity Guide; the existing hourly table; a status region with a Retry button; and a footer disclaimer.
+
+### Architecture
+
+Plain static HTML, CSS and JavaScript. There is no build step, no bundler, no package manifest, no linter and no formatter, and none was added. `config.js` and `app.js` are classic scripts loaded in that order. No external URL, font, CDN or library is used, and the only network call is `GET /report` on the backend.
+
+Key parts of `frontend/app.js`:
+
+- Pure functions (exported for tests): `categoryInfo`, `gaugeFraction`, `temperatureIndicator`, `uvIndicator`, `hourLabel`, `findBestWorstHours`, `chartGeometry`, `suggestTiming`, `formatBrowserTime`, `geolocationMessage`, `validateCoordinates`, `buildReportUrl`, and `fetchReport` (with an injectable `fetch` and timeout).
+- DOM builders (text goes in with `textContent`; `innerHTML` is never used; SVG uses `createElementNS`): `renderHero`, `renderGauge`, `renderMetrics`, `renderChartSection`, `renderGuide`, `renderReport`, `renderError`.
+- `initApp(doc, options)` wires presets, geolocation, submit and retry. `options` lets tests inject `fetchImpl`, timers, the clock and timeouts.
+- `PRESET_CITIES` holds the preset coordinates.
+
+### How to run locally
+
+1. `python -m http.server 5500 --directory frontend` (from `Silent-Signals`).
+2. IMPORTANT: `frontend/config.js` targets the production backend. That backend's CORS allows only `https://silent-signals-frontend.onrender.com`, so a page on `http://localhost:5500` cannot call it. For a local run, start a local backend with `SILENT_SIGNALS_CORS_ORIGINS=http://localhost:5500` (for example `python -m uvicorn app.api:app --port 8000`) and temporarily point `API_BASE_URL` in `config.js` at `http://localhost:8000`. Revert that edit before committing.
+3. Open `http://localhost:5500`.
+
+Without step 2 the page loads but every report request fails with a network error.
+
+### Tests
+
+Final counts verified in task 11.1 on 2026-12-13, Python 3.11.9:
+
+| Command | Result |
+|---|---|
+| `python -m pytest` | 1581 passed, 9 skipped |
+| `python -m pytest` over the research test folder plus `tests` (same command as in the earlier table below) | 2428 passed, 9 skipped |
+| `node --check` on `app.js`, `config.js`, `tests/dashboard_harness.js` | passes |
+
+- No build or lint step exists, so none was run.
+- The skips are the same 9 in both runs: 6 live-API tests need `RUN_LIVE_TESTS=1`, 1 live smoke test needs the same, 1 test needs AF_UNIX (not on Windows), and 1 needs PyYAML (missing). The research test folder adds 847 tests with no skips.
+- Intermittent failure seen on the first runs: `tests/test_config.py` reported `cors_origins ('http://localhost:5500',) != ()`. Confirmed cause: the `clean_settings_environment` fixture in `tests/conftest.py` clears only four variables and not `SILENT_SIGNALS_CORS_ORIGINS`, so an ambient value makes `tests/test_config.py::test_empty_means_default` fail (8 failures reproduced in a child process with the variable set; 32 passed without it). The variable lingered in a persistent shell after the local-rehearsal steps. There is no test or app defect, and no test was modified. Recommended separate change (needs approval): add the variable to `SETTING_VARIABLES` in `tests/conftest.py`. Until then, run the tests with `SILENT_SIGNALS_*` unset.
+
+### Demo locations
+
+| Name | Latitude | Longitude |
+|---|---|---|
+| Delhi | 28.6139 | 77.2090 |
+| Mumbai | 19.0760 | 72.8777 |
+| Bengaluru | 12.9716 | 77.5946 |
+| Berlin | 52.5200 | 13.4050 |
+| Sample location | 52.52 | 13.41 |
+
+"Custom location" is used after manual edits. "Use my location" asks the browser for the position (one request, 10 s timeout, nothing stored or sent except the coordinates the user then submits).
+
+### Existing backend dependency
+
+The page depends on the existing `GET /report` endpoint and its response shape. Nothing in the backend was changed for this work.
+
+### Behaviours and decisions
+
+- Request timeout is 75 s (was 30 s). After 8 s without a response the page shows a "backend may be waking up" notice. This covers a Render free-plan cold start.
+- Retry is kind-based: the Retry button appears only for network, timeout and unavailable failures, sends one request per click, and there is no automatic retry or polling.
+- Guide action: the headline is a fixed text per AQI category. The first API recommendation is shown as the reason. Remaining recommendations are listed unchanged.
+- Timing suggestion appears only when a later hour has a strictly lower AQI than the current one.
+- Best and worst hour: on ties the first hour wins.
+- Freshness: the page shows the Open-Meteo local reading time exactly as returned (no timezone conversion) and the browser time when the response arrived. Old data is cleared on a new request and on failure, so no stale report stays visible.
+
+### Verification actually done
+
+Headless Chrome screenshots at 1440, 768 and 375 px width against a LOCAL backend, run from a temporary copy of the frontend. Cases: success, error with retry, and invalid coordinate. Screenshots are kept in `C:\RIU\.tmp-shots` (outside the repository). Defects found in that review and fixed: icon rendering, table header wrapping, gauge centring, and a missing scroll hint on the chart. The chart scroll container is now keyboard-focusable (`tabindex` 0, `role` region, `aria-label` "AQI chart, scrollable", 3 px focus ring). This was verified by a headless Chrome screenshot at 375 px with page `scrollWidth` equal to `clientWidth` (no page-level horizontal overflow).
+
+### NOT verified
+
+- Production rendering of the new UI (it is not deployed).
+- Gauge animation, and hover, focus and keyboard behaviour in a real browser.
+- The reduced-motion setting.
+- The cold-start notice and the geolocation prompt in a real browser.
+- Edge, Safari and real devices.
+
+### Known limitations
+
+- No humidity, wind or pollen data: the API does not provide them.
+- The chart scrolls horizontally on narrow screens.
+- The chart shows AQI only; temperature and UV by hour are in the table.
+- AQI categories are US-style.
+- Recommendations are rules-based (AQI, temperature, UV). No AI is used. The adapted model is unevaluated and contextual AI remains deferred.
+- `DEPLOYMENT.md` now says the frontend waits 75 seconds, but a build deployed before the dashboard update still waits 30 s until it is redeployed.
+- The dashboard logic tests skip if Node is absent. `.github/workflows/ci.yml` does not install Node explicitly (ubuntu-latest runners normally include it; not verified), so CI may or may not run them.
+
+### Three-minute demo script
+
+| Time | Beat |
+|---|---|
+| 0:00 | Open the page. Point out the wake-up warning if the backend is cold. Open the backend `/health` URL 2 to 3 minutes before so it is warm. |
+| 0:20 | Show the four presets and the sample location. |
+| 0:35 | Select Delhi and submit. |
+| 0:55 | Hero and gauge: AQI, category, headline, recommendations. |
+| 1:15 | Temperature and UV cards. |
+| 1:35 | 24-hour chart: hover or focus a point, then best and worst hour. |
+| 2:05 | Outdoor Activity Guide, then the footer disclaimer. |
+| 2:25 | Error case: enter latitude 95 and submit; show the clear message. |
+| 2:40 | State plainly: recommendations are rules-based, AI is deferred, and the adapted model is unevaluated. |
+| 3:00 | End. |
+
+### Fallback if the Render backend is cold or unavailable
+
+1. Open the backend `/health` URL 2 to 3 minutes before the demo to wake it.
+2. If the page shows the waking-up notice, wait, then press Retry once.
+3. If it is still down, show the screenshots in `C:\RIU\.tmp-shots`, or run the local rehearsal (local backend as above).
+4. Do not claim live data when showing screenshots or a local run.
+
+### BLOCKED items for this work (Operator)
+
+- Final manual check in a real browser at phone, tablet and desktop widths.
+- Approval to commit (branch and file list).
+- Approval to push and deploy the static site.
 
 ## Premise corrections
 
@@ -53,7 +175,9 @@ Observed on 2026-12-13 against the production URLs above. No secret is involved.
 - The project has no secrets. All deployment variables are configuration, not credentials.
 - The API has no authentication and no rate limiting. Any caller can request any coordinates. The CORS restriction protects browsers only. It does not protect the API from direct callers.
 
-## Test results (task 11.1, 2026-12-13, Python 3.11.9)
+## Test results (earlier deployment phase, task 11.1, 2026-12-13, Python 3.11.9)
+
+These counts are from before the dashboard polish. Current counts are under [Frontend dashboard polish](#frontend-dashboard-polish-local-not-deployed).
 
 | Command | Result |
 |---|---|
@@ -102,7 +226,7 @@ GET /report?latitude=95&longitude=13.41 -> 422
 
 1. Terminal A (in `Silent-Signals`): `$env:SILENT_SIGNALS_CORS_ORIGINS="http://localhost:5500"; python -m uvicorn app.api:app --port 8000`
 2. Terminal B: `python -m http.server 5500 --directory frontend`
-3. Production URLs are listed under Deployment status; this script is for local use. To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. (For production, the operator observed the same steps manually on 2026-12-13; see Deployment evidence.)
+3. Production URLs are listed under Deployment status; this script is for local use (the dashboard polish section has the updated page walkthrough). To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. (For production, the operator observed the same steps manually on 2026-12-13; see Deployment evidence.)
 4. Error case: `GET http://localhost:8000/report?latitude=95&longitude=13.41` returns 422 with `invalid_coordinates`.
 5. Script check: `python scripts/verify_deployment.py --backend-url http://localhost:8000 --frontend-url http://localhost:5500`
 

@@ -3,36 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Hourly air quality, temperature and UV guidance for outdoor activity.">
   <title>Silent Signals</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <h1>Silent Signals</h1>
-    <p>Enter a location to see current air quality, temperature and UV conditions with simple guidance.</p>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-    <form id="report-form" novalidate>
-      <div class="field">
-        <label for="latitude">Latitude (-90 to 90)</label>
-        <input id="latitude" name="latitude" type="text" inputmode="decimal" autocomplete="off" required>
-      </div>
-      <div class="field">
-        <label for="longitude">Longitude (-180 to 180)</label>
-        <input id="longitude" name="longitude" type="text" inputmode="decimal" autocomplete="off" required>
-      </div>
-      <div class="actions">
-        <button type="button" id="sample-button">Use sample location</button>
-        <button type="submit" id="submit-button">Get report</button>
-      </div>
-    </form>
+  <header id="site-header" class="site-header">
+    <div class="brand">
+      <h1>Silent Signals</h1>
+      <p class="tagline">Know when to step outside.</p>
+    </div>
+    <div class="header-status">
+      <p id="selected-location" class="selected-location">No location selected</p>
+      <p id="last-updated" class="last-updated">No report loaded</p>
+    </div>
+  </header>
 
-    <div id="results" class="results" aria-live="polite"></div>
+  <main id="main">
+    <noscript><p class="noscript">This page needs JavaScript to load environmental data.</p></noscript>
 
+    <section class="location-panel" aria-labelledby="location-heading">
+      <h2 id="location-heading">Choose a location</h2>
+      <div id="city-presets" class="city-presets" role="group" aria-label="Preset cities"></div>
+
+      <form id="report-form" class="report-form" novalidate>
+        <div class="field">
+          <label for="latitude">Latitude (-90 to 90)</label>
+          <input id="latitude" name="latitude" type="text" inputmode="decimal" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="longitude">Longitude (-180 to 180)</label>
+          <input id="longitude" name="longitude" type="text" inputmode="decimal" autocomplete="off" required>
+        </div>
+        <div class="actions">
+          <button type="button" id="sample-button">Use sample location</button>
+          <button type="button" id="locate-button">Use my location</button>
+          <button type="submit" id="submit-button">Get report</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <div id="retry-area" class="retry-area">
+      <button type="button" id="retry-button" hidden>Retry</button>
+    </div>
+
+    <div id="results" class="results" aria-live="polite">
+      <p class="empty">Choose a city or enter coordinates, then press Get report.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p id="disclaimer" class="disclaimer">Environmental guidance is generated using predefined rules and available environmental data. It is informational and not medical advice.</p>
     <p id="note" class="note">
       Recommendations are rule-based, general guidance and not medical advice.
       Weather and air-quality data come from Open-Meteo.
     </p>
-  </main>
+  </footer>
 
   <script src="config.js"></script>
   <script src="app.js"></script>

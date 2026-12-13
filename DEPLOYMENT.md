@@ -53,7 +53,7 @@ Then run [Verify the deployment](#verify-the-deployment).
 
 ### Free plan and cold starts
 
-`render.yaml` uses `plan: free` for the backend. Free web services stop after about 15 minutes without inbound traffic, and the first request after a stop can take about a minute while the service starts ([Render docs: Your First Render Deploy](https://render.com/docs/your-first-deploy)). The frontend then shows its loading state, and the first `/report` request may be slow or time out in the browser (the frontend waits 30 seconds). Reload and retry once the service is awake.
+`render.yaml` uses `plan: free` for the backend. Free web services stop after about 15 minutes without inbound traffic, and the first request after a stop can take about a minute while the service starts ([Render docs: Your First Render Deploy](https://render.com/docs/your-first-deploy)). The frontend then shows its loading state, and the first `/report` request may be slow or time out in the browser (the frontend waits 75 seconds and shows a "waking up" notice after 8 seconds; a build deployed before the dashboard update waits 30 seconds until redeployed). Reload and retry once the service is awake.
 
 **Outstanding Operator decision:** whether to keep the free plan or move the backend to a paid plan that does not stop. Change `plan` in `render.yaml` if you decide to move.
 
