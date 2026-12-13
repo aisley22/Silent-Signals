@@ -6,6 +6,35 @@ Status of Silent Signals after Phases A, B and C. Everything below was checked a
 - Baseline: `main` at `f3bda4b` (merge of PR #5, which added this file), identical to `origin/main`
 - Verification results were added on 2026-12-12: the offline suite re-run on `f3bda4b`, CI runs #6 and #7, and a one-time local Docker build and run (see [Docker image verification](#docker-image-verification))
 - How to run and use the project: see [README.md](README.md)
+- The snapshot above and the tables below describe the state after Phases A to C. The phase added afterwards is described in [Deployment and finalization phase](#deployment-and-finalization-phase). Test counts in the older sections are historical and were not re-measured for the newer phase, except as stated there.
+
+## Deployment and finalization phase
+
+Work for this phase is on the branch `feat/deployment-and-finalization`, created from `main`. It is not committed, pushed or merged as of this update. **Deployment is pending operator authorization. Nothing has been deployed**: there is no Render account action, no backend URL, no frontend URL, and no deployment evidence.
+
+What the phase added in the repository:
+
+- **Static frontend** in `frontend/` (`index.html`, `styles.css`, `config.js`, `app.js`): plain HTML, CSS and JavaScript, no build step. It calls `GET /report` on the API base URL set in `frontend/config.js` (empty by default) and renders the result with `textContent` only. Frontend tests are in `tests/test_frontend_static.py` and `tests/test_frontend_contract.py`.
+- **CORS setting** `SILENT_SIGNALS_CORS_ORIGINS`: a comma-separated list of exact browser origins. When it is unset or blank, CORS is off and no CORS headers are sent. When it is set, `app/api.py` adds Starlette's `CORSMiddleware` with the configured origins, methods `GET` and `OPTIONS` only, and credentials not allowed. A wildcard (`*`), an entry without `http://` or `https://`, and an entry with a path, query or fragment are rejected. An invalid value stops the server at startup, like the other `SILENT_SIGNALS_*` settings. Changes were limited to `app/config.py` and the CORS wiring in `app/api.py`. Tests are in `tests/test_cors_config.py` and `tests/test_api_cors.py`.
+- **Deployment configuration**: `render.yaml` (one web service and one static site, with `SILENT_SIGNALS_CORS_ORIGINS` set in the Render dashboard rather than stored in the repository), `.env.example`, and `scripts/verify_deployment.py` (a standard-library check script, tested against an injected fake fetcher). Tests: `tests/test_render_yaml.py`, `tests/test_verify_deployment.py`, `tests/test_repo_hygiene.py`.
+- **Still no database.** The service has no database and stores nothing. Each `/report` request fetches fresh data from Open-Meteo. Recommendations remain rule-based.
+- `Dockerfile` is unchanged. No Docker command was run in this phase.
+
+Test results observed at the checkpoint after the configuration and security tasks (Python 3.11.9):
+
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 1314 passed, 9 skipped |
+| `python -m pytest phase_d tests` | 2161 passed, 9 skipped |
+
+No test count has been measured since that checkpoint. The full regression run (task 11.1) has not been done, so no final count for this phase is stated here. These runs made no request to Open-Meteo and did not set `RUN_LIVE_TESTS`.
+
+Not done in this phase and still pending:
+
+- Deployment to Render (backend and frontend), which needs the operator to authorize Render's access to the GitHub repository. Until then `frontend/config.js` has no backend URL, `SILENT_SIGNALS_CORS_ORIGINS` is not set anywhere, and `scripts/verify_deployment.py` has not been run against a live deployment.
+- Pushing the branch and opening a pull request, which needs the operator's approval.
+- The documentation tasks `README.md` and `DEPLOYMENT.md` were not complete when this section was written.
+- A Docker build check, a dependency audit (`pip-audit`), and the phase D adapted-model evaluation.
 
 ## Summary
 
@@ -61,7 +90,7 @@ Status of Silent Signals after Phases A, B and C. Everything below was checked a
 
 ## Architecture
 
-Pure Python 3.11/3.12 service, one external data source (Open-Meteo), no database, no authentication.
+Pure Python 3.11/3.12 service, one external data source (Open-Meteo), no database, no authentication. A static frontend in `frontend/` was added in the deployment and finalization phase; it is a separate browser app that calls the API, not part of `app/`.
 
 ### Modules (`app/`)
 
@@ -108,7 +137,7 @@ Error codes (all in one envelope `{"error": {"code", "message"}}`): `invalid_req
 
 ### Configuration
 
-Four optional environment variables, with defaults: `SILENT_SIGNALS_AIR_QUALITY_URL`, `SILENT_SIGNALS_WEATHER_URL`, `SILENT_SIGNALS_TIMEOUT_SECONDS` (20), `SILENT_SIGNALS_FORECAST_DAYS` (1, allowed 1 to 7). No `.env` file is read.
+Five optional environment variables, with defaults: `SILENT_SIGNALS_AIR_QUALITY_URL`, `SILENT_SIGNALS_WEATHER_URL`, `SILENT_SIGNALS_TIMEOUT_SECONDS` (20), `SILENT_SIGNALS_FORECAST_DAYS` (1, allowed 1 to 7), and `SILENT_SIGNALS_CORS_ORIGINS` (empty, CORS off; added in the deployment and finalization phase). No `.env` file is read.
 
 ### Tests (`tests/`)
 
@@ -201,7 +230,7 @@ Finding: `.dockerignore` listed `__pycache__` and `*.pyc` without `**/`, so they
 
 Product and operations:
 
-- No authentication, no CORS configuration, no caching, no rate limiting. Each `/report` request makes two Open-Meteo requests.
+- No authentication, no caching, no rate limiting. CORS is off by default and is enabled only through `SILENT_SIGNALS_CORS_ORIGINS` (see [Deployment and finalization phase](#deployment-and-finalization-phase)). Each `/report` request makes two Open-Meteo requests.
 - The two upstream requests are sequential, so the worst case is about twice `SILENT_SIGNALS_TIMEOUT_SECONDS` (40 seconds with the default).
 - No personalization: recommendations depend only on AQI, temperature and UV. Wind, humidity, precipitation and pollutants are fetched but not used.
 - No API versioning, metrics or readiness endpoint. `/health` is a liveness check only.
