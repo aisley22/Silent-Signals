@@ -1,0 +1,31 @@
+# Render Blueprint for Silent Signals: one API web service and one static site.
+# Spec: https://render.com/docs/blueprint-spec
+# No secrets belong in this file.
+
+services:
+  # Backend API (FastAPI). Does not use the Dockerfile; Render builds it with
+  # its native Python runtime.
+  - type: web
+    name: silent-signals-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # Same app target as the Dockerfile CMD (app.api:app). Render provides $PORT.
+    startCommand: uvicorn app.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      # Render needs a full version. 3.12.10 is the version the test suite
+      # passed on; CI also covers 3.11. requirements.txt has only lower bounds.
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      # Set to the Frontend_Site URL in the Render dashboard (no trailing path).
+      # sync: false keeps the value out of this repository.
+      - key: SILENT_SIGNALS_CORS_ORIGINS
+        sync: false
+
+  # Static frontend. No build step; publishes the frontend/ directory as is.
+  - type: web
+    name: silent-signals-frontend
+    runtime: static
+    buildCommand: "true"
+    staticPublishPath: ./frontend
