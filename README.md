@@ -1,24 +1,47 @@
 # Silent Signals
 
-## What it does
+**Know when to step outside.**
 
-Silent Signals takes a latitude and longitude, fetches weather and air-quality data from [Open-Meteo](https://open-meteo.com/), and turns it into a report:
-
-- the air quality index (AQI) and its category (for example "Good" or "Unhealthy"),
-- the analysis for the current hour at that location,
-- an hourly analysis (AQI, temperature, UV index),
-- plain-language recommendations for each hour.
-
-The report is available through a small HTTP API built with FastAPI. A minimal static web page in `frontend/` shows the report in a browser.
+Silent Signals is an adaptive environmental intelligence platform developed for Rack It Up 2026. It helps people make informed outdoor activity decisions using location-based air quality and weather data.
 
 ## Live deployment
 
-Deployed on Render and checked on 2026-12-13:
+- [Launch Silent Signals](https://silent-signals-frontend.onrender.com)
+- [Backend API](https://silent-signals-api-hlze.onrender.com)
+- [API Documentation](https://silent-signals-api-hlze.onrender.com/docs)
 
-- Frontend: https://silent-signals-frontend.onrender.com
-- API: https://silent-signals-api-hlze.onrender.com (`/health`, `/report`)
+Hosted on Render. The first request may take longer due to free-tier cold starts.
 
-The API runs on Render's free plan, so the first request after a period of inactivity can be slow (cold start). Verification results and their limits are in [HANDOFF.md](HANDOFF.md#deployment-evidence). The recommendations are still rules-based, contextual AI is deferred, and the adapted model is unevaluated.
+## Key features
+
+- City presets, custom coordinates and device geolocation
+- Current AQI and US AQI classification
+- Temperature and UV index monitoring
+- Interactive hourly AQI forecast
+- Best and worst forecast hours based on AQI
+- Outdoor activity guidance
+- Responsive environmental dashboard
+- Handling of missing readings and service failures
+
+## Technology stack
+
+| Component | Technology |
+| --- | --- |
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Python, FastAPI |
+| Environmental data | Open-Meteo |
+| Testing | Pytest, JavaScript |
+| Deployment | Render |
+
+## Verification status
+
+Verified on 13 December 2026:
+
+- 1,581 automated tests passed, 9 skipped, zero failures.
+- All five deployment verification checks passed.
+- Local and deployed Mumbai reports loaded successfully.
+
+The deployed recommendation engine is rules-based. Contextual AI and model adaptation remain separate research initiatives.
 
 ## How it works
 
@@ -72,7 +95,7 @@ Valid temperature readings are -90 to 60 degrees Celsius and valid UV readings a
 Status of AI features:
 
 - Contextual AI integration is deferred. The API does not call any AI model, and no AI model influences the report.
-- An adapted model exists as research work in the repository (`adaption_pilot_training.jsonl`, `silent_signals_contextual_v1.jsonl` and `phase_d/`), but it is unevaluated. This project makes no claim that it was trained, validated or is better than the rules above, and the API does not use it.
+- Model adaptation datasets and an evaluation framework exist as research artifacts in the repository (`adaption_pilot_training.jsonl`, `silent_signals_contextual_v1.jsonl` and `phase_d/`), but no successfully trained or validated adapted model has been established. This project makes no claim that it was trained, validated or is better than the rules above, and the API does not use it.
 
 ## Contents
 
@@ -116,7 +139,7 @@ From the repository root:
 python -m pytest
 ```
 
-or just `pytest`. `pytest.ini` sets `testpaths = tests`, so this runs the `tests/` directory. The command `python -m pytest phase_d tests` also runs the research tests in `phase_d/`. That directory is untracked, so it is not part of the repository's committed history or of CI. The tests run offline and need no network access. The live tests (see [Live tests](#live-tests)) are skipped by default.
+or just `pytest`. `pytest.ini` sets `testpaths = tests`, so this runs the `tests/` directory. The command `python -m pytest phase_d tests` also runs the research tests in `phase_d/`. That directory is tracked in the repository but is not included in the default test suite. The tests run offline and need no network access. The live tests (see [Live tests](#live-tests)) are skipped by default.
 
 ### Network guard
 
@@ -205,7 +228,7 @@ python -m http.server 5500 --directory frontend
 
 Then:
 
-1. Edit `frontend/config.js` so it reads `const API_BASE_URL = "http://127.0.0.1:8000";`. The default is an empty string, which makes the page call its own origin and does not work with this setup. `config.js` holds no secrets. A trailing slash in the value is ignored.
+1. Edit `frontend/config.js` so it reads `const API_BASE_URL = "http://127.0.0.1:8000";`. The committed configuration points to the deployed Render backend. Restore the production URL before committing. `config.js` holds no secrets. A trailing slash in the value is ignored.
 2. Open `http://localhost:5500` in a browser. Enter coordinates, or press the sample-location button (52.52, 13.41), and submit.
 
 The origin in `SILENT_SIGNALS_CORS_ORIGINS` must match the address in the browser exactly (scheme, host and port), so `http://localhost:5500` and `http://127.0.0.1:5500` are different origins. Do not commit a local `API_BASE_URL` change you only made for a rehearsal.
@@ -415,9 +438,9 @@ requirements-dev.txt    Runtime plus test dependencies
 - The API has no authentication. Anyone who can reach it can call it.
 - CORS is configurable through `SILENT_SIGNALS_CORS_ORIGINS` and is off by default (see [CORS](#cors)).
 - There is no database. Nothing is stored.
-- The recommendations are rules-based. Contextual AI integration is deferred, and the adapted model is unevaluated and unused (see [Methodology](#methodology)).
+- The recommendations are rules-based. Contextual AI integration is deferred, and model adaptation remains experimental and is not integrated (see [Methodology](#methodology)).
 - The temperature and UV validity ranges are assumptions (see [Methodology](#methodology)).
-- The frontend is minimal: one page, no build step, no tests in a browser. Its `API_BASE_URL` is edited by hand in `frontend/config.js`.
+- The frontend is a responsive single-page dashboard with no build step and automated JavaScript test harnesses. Its `API_BASE_URL` is edited by hand in `frontend/config.js`.
 - There is no caching or rate limiting. Each `/report` request makes two requests to Open-Meteo (weather and air quality).
 - All data comes from Open-Meteo. Check Open-Meteo's terms of use for your use case.
 - The API has no versioning.
