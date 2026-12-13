@@ -1078,6 +1078,16 @@ if (typeof d.addEventListener === "function") {
   }
 }
 
+// The landing content is shown unless a report was rendered. A rendered report
+// always has a top-level "hero" section, even when current is null. The
+// placeholder, loading text and error messages never do.
+// childClassNames: the className of each direct child of #results.
+function shouldShowLanding(childClassNames) {
+  return !(childClassNames || []).some(function (name) {
+    return String(name).split(/\s+/).indexOf("hero") !== -1;
+  });
+}
+
 if (typeof document !== "undefined") {
   initApp(document);
 }
@@ -1111,7 +1121,8 @@ if (typeof module !== "undefined" && module.exports) {
     renderChartSection: renderChartSection,
     suggestTiming: suggestTiming,
     renderGuide: renderGuide,
-    formatBrowserTime: formatBrowserTime
+    formatBrowserTime: formatBrowserTime,
+    shouldShowLanding: shouldShowLanding
   };
 }
 
@@ -1347,9 +1358,10 @@ if (typeof module !== "undefined" && module.exports) {
   if (!results) return;
 
   function updateLanding() {
-    var hasReport =
-      results.children.length > 0 &&
-      !results.querySelector(".empty");
+    var classNames = Array.prototype.map.call(results.children, function (child) {
+      return child.className;
+    });
+    var hasReport = !shouldShowLanding(classNames);
 
     [
       "landing-intro",
