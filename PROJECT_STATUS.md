@@ -16,7 +16,7 @@ Work for this phase was done on the branch `feat/deployment-and-finalization` an
 
 Real-browser check, observed manually by the operator (not captured): On 2026-12-13 the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console.
 
-Limits of this verification: backend logs were not captured. The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was not run, the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
+Limits of this verification: backend logs were not captured. The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was run once as a point-in-time check (0 known vulnerabilities, see [Dependency audit](#dependency-audit-pip-audit)), the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
 
 What the phase added in the repository:
 
@@ -39,7 +39,7 @@ Done since the checkpoint above: the branch was pushed and merged (PR #9), the b
 
 Not done in this phase and still pending:
 
-- A Docker build check, a dependency audit (`pip-audit`), and the phase D adapted-model evaluation.
+- A Docker build check and the phase D adapted-model evaluation. The dependency audit (`pip-audit`) was done; see [Dependency audit](#dependency-audit-pip-audit).
 
 ## Summary
 
@@ -218,6 +218,27 @@ Cleanup: only the verification container and the `silent-signals:verify` image w
 
 Finding: `.dockerignore` listed `__pycache__` and `*.pyc` without `**/`, so they matched only at the context root and the nested `app/__pycache__` of the local working tree was copied into the image. A clean checkout, such as CI, has no such folder. A fix (`**/__pycache__` and `**/*.pyc`) was checked separately: in a test context with caches at three depths and a stray `.pyc`, the old patterns copied 7 entries into the image and the new patterns copied none, while real sources were still included. Pull request #6 (merge commit `319c451`) merged this `.dockerignore` correction into `main`. The image check above was done before the fix.
 
+### Dependency audit (pip-audit)
+
+Task 13.2 is done. `pip-audit` was run on 2026-12-13 (local clock, India Standard Time, about 08:28 to 08:31) in a throwaway virtual environment outside the repository (`C:\RIU\.venv-audit`). No dependency, application code, `render.yaml`, configuration or test file was changed, because no vulnerability was reported and none was needed.
+
+| Run | Input | Packages audited | Known vulnerabilities |
+|---|---|---|---|
+| A | `requirements.txt` (runtime) | 18 | 0 |
+| B | `requirements-dev.txt` | 29 | 0 |
+| C | pip freeze of the local test venv, with `--no-deps --disable-pip` | 30 | 0 |
+
+- Tool: `pip-audit` 2.10.1. The audit environment used Python 3.11.9. Production (`render.yaml`, `PYTHON_VERSION`) uses Python 3.12.10, so the audited sets are not the production environment.
+- The date comes from file timestamps of the run outputs, the `pip-audit` install time (08:23 the same day) and the system clock, which agree.
+
+Scope and limits:
+
+- Only the versions that resolved or were installed at the time of the run were audited. `requirements.txt` has lower bounds only, so Render resolves its own set at deploy time, which may differ from runs A and B.
+- The result reflects the state of the vulnerability database at that time.
+- `constraints-lowest.txt` (the lowest-bounds CI check) was not audited.
+- The freeze in run C is not hash-pinned. `pip-audit` warned about this for `--no-deps`.
+- This is a point-in-time result and not a guarantee that the dependencies are free of vulnerabilities.
+- `.github/workflows/ci.yml` has no audit step, so nothing re-runs the audit automatically.
 ### Repository state
 
 `main` is `f3bda4b`, level with `origin/main`. History has five merge commits (PR #1 to #5). The branches of PRs #1 to #5 were deleted on GitHub after merging (checked with git ls-remote).

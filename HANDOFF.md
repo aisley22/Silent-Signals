@@ -39,7 +39,7 @@ Observed on 2026-12-13 against the production URLs above. No secret is involved.
 - The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute).
 - No authentication and no rate limiting.
 - The `Dockerfile` is unused for this deployment and was not built in this phase.
-- `pip-audit` was not run.
+- `pip-audit` was run once as a point-in-time check (see [Dependency audit](#dependency-audit-pip-audit)); it is not repeated in CI.
 - The adapted model is unevaluated and contextual AI is deferred. Recommendations remain rules-based.
 - phase-d tasks 12 and 13 are BLOCKED. No research result exists.
 
@@ -126,6 +126,27 @@ Untracked but NOT part of this phase and not to be staged: `adaption_pilot_train
 
 The `Dockerfile` is unchanged, is not used for this deployment, and has not been built (Docker daemon unavailable).
 
+## Dependency audit (pip-audit)
+
+Task 13.2 is done. `pip-audit` was run on 2026-12-13 (local clock, India Standard Time, about 08:28 to 08:31) in a throwaway virtual environment outside the repository (`C:\RIU\.venv-audit`). No dependency, application code, `render.yaml`, configuration or test file was changed, because no vulnerability was reported and none was needed.
+
+| Run | Input | Packages audited | Known vulnerabilities |
+|---|---|---|---|
+| A | `requirements.txt` (runtime) | 18 | 0 |
+| B | `requirements-dev.txt` | 29 | 0 |
+| C | pip freeze of the local test venv, with `--no-deps --disable-pip` | 30 | 0 |
+
+- Tool: `pip-audit` 2.10.1. The audit environment used Python 3.11.9. Production (`render.yaml`, `PYTHON_VERSION`) uses Python 3.12.10, so the audited sets are not the production environment.
+- The date comes from file timestamps of the run outputs, the `pip-audit` install time (08:23 the same day) and the system clock, which agree.
+
+Scope and limits:
+
+- Only the versions that resolved or were installed at the time of the run were audited. `requirements.txt` has lower bounds only, so Render resolves its own set at deploy time, which may differ from runs A and B.
+- The result reflects the state of the vulnerability database at that time.
+- `constraints-lowest.txt` (the lowest-bounds CI check) was not audited.
+- The freeze in run C is not hash-pinned. `pip-audit` warned about this for `--no-deps`.
+- This is a point-in-time result and not a guarantee that the dependencies are free of vulnerabilities.
+- `.github/workflows/ci.yml` has no audit step, so nothing re-runs the audit automatically.
 ## Outstanding Operator decisions
 
 | Decision | Owner | Action required |
@@ -135,7 +156,7 @@ The `Dockerfile` is unchanged, is not used for this deployment, and has not been
 | Frontend host | Operator | Decided in practice: Render static site (https://silent-signals-frontend.onrender.com). Vercel is not used. |
 | Push and PR authorization | Operator | Done. The branch was pushed and PR #9 was merged to `main`. |
 | Commit research files | Operator | Decide whether `adaption_pilot_training.jsonl`, `phase_d/`, `silent_signals_contextual_v1.jsonl` are committed. They are not staged now. |
-| Run `pip-audit` | Operator | Approve installing `pip-audit` in a throwaway venv outside the repo. Not run. |
+| Run `pip-audit` | Operator | Done on 2026-12-13 (0 known vulnerabilities in three runs). Decide whether to add an audit step to CI; none exists. |
 
 ## BLOCKED items
 
@@ -144,7 +165,7 @@ The `Dockerfile` is unchanged, is not used for this deployment, and has not been
 | Task | Status | Owner | Exact action required |
 |---|---|---|---|
 | 13.1 GitHub push and PR | Done (PR #9 merged) | n/a | None. |
-| 13.2 `pip-audit` | BLOCKED, not run | Operator | Approve a throwaway-venv install; `requirements.txt` is not changed without further approval. |
+| 13.2 `pip-audit` | Done (2026-12-13, 0 known vulnerabilities; see Dependency audit) | n/a | None. No dependency changes were made. |
 | 13.3 Render deploy | Done | n/a | None. Backend_URL recorded above. |
 | 13.4 Frontend deploy | Done (`92ddd5d`) | n/a | None. Frontend_URL recorded above. |
 | 13.5 CORS variable | Done (set by the Operator) | n/a | None. |
