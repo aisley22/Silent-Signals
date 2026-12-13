@@ -11,6 +11,15 @@ Silent Signals takes a latitude and longitude, fetches weather and air-quality d
 
 The report is available through a small HTTP API built with FastAPI. A minimal static web page in `frontend/` shows the report in a browser.
 
+## Live deployment
+
+Deployed on Render and checked on 2026-12-13:
+
+- Frontend: https://silent-signals-frontend.onrender.com
+- API: https://silent-signals-api-hlze.onrender.com (`/health`, `/report`)
+
+The API runs on Render's free plan, so the first request after a period of inactivity can be slow (cold start). Verification results and their limits are in [HANDOFF.md](HANDOFF.md#deployment-evidence). The recommendations are still rules-based, contextual AI is deferred, and the adapted model is unevaluated.
+
 ## How it works
 
 1. The browser page (or any HTTP client) sends `GET /report?latitude=...&longitude=...` to the API.
@@ -412,6 +421,7 @@ requirements-dev.txt    Runtime plus test dependencies
 - There is no caching or rate limiting. Each `/report` request makes two requests to Open-Meteo (weather and air quality).
 - All data comes from Open-Meteo. Check Open-Meteo's terms of use for your use case.
 - The API has no versioning.
+- The live deployment was checked with header-level requests only. No real browser was used, so the page in a browser and browser-enforced CORS were not observed. The free plan has cold starts.
 - The project has not been declared ready for production use. The checks that have not been done (for example registry deployment, TLS, load testing and authentication) are listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#not-verified).
 
 ## Further documents

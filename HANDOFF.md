@@ -1,10 +1,46 @@
 # Silent Signals: Handoff Report (deployment-and-finalization)
 
-Branch: `feat/deployment-and-finalization`. Nothing is committed or pushed.
+Branch `feat/deployment-and-finalization` was pushed and merged to `main` (PR #9, merge commit `5fb03f3`). The frontend `config.js` update (`92ddd5d`) is also on `main`.
 
 ## Deployment status
 
-**Production deployment is NOT done. No production Backend_URL or Frontend_URL exists.** Every deployment step (Render Blueprint, frontend publish, `SILENT_SIGNALS_CORS_ORIGINS` in the Render dashboard, live verification) is **not done**. No Deployment_Evidence exists. Only a local rehearsal was run (see below).
+**Deployed to production on Render and verified at header level on 2026-12-13.**
+
+| Item | Value |
+|---|---|
+| Backend_URL | https://silent-signals-api-hlze.onrender.com |
+| Frontend_URL | https://silent-signals-frontend.onrender.com |
+| `SILENT_SIGNALS_CORS_ORIGINS` | Set to the Frontend_URL by the Operator in the Render dashboard (not stored in the repository) |
+| Deployed commit | Includes `92ddd5d` |
+| Database | None (not applicable) |
+
+Details are in [Deployment evidence](#deployment-evidence). The limits of that evidence are listed there too. In particular, no real browser was used.
+
+## Deployment evidence
+
+Observed on 2026-12-13 against the production URLs above. No secret is involved.
+
+- `config.js` served by the live frontend contains the backend URL. The frontend root returns 200 and contains `Silent Signals`.
+- `scripts/verify_deployment.py --backend-url https://silent-signals-api-hlze.onrender.com --frontend-url https://silent-signals-frontend.onrender.com`: **5 PASS, exit 0**:
+  - `/health`: 200 `{'status': 'ok'}`
+  - `/report`: 200 with keys `latitude`, `longitude`, `current`, `hourly`, `warnings`
+  - frontend root: 200, contains `Silent Signals`
+  - CORS: `Access-Control-Allow-Origin` echoes the frontend origin
+  - CORS: no `Access-Control-Allow-Origin` for `https://example.invalid`
+- CORS preflight `OPTIONS /report` with the frontend origin: 200, allow-origin echoed, allow-methods `GET, OPTIONS`, no `Access-Control-Allow-Credentials`. With a disallowed origin: 400 and no allow-origin.
+- `GET /report?latitude=52.52&longitude=13.41`: 200, 24 hourly entries, 0 warnings, about 1.6 s.
+- Error handling: latitude 95 gives 422 `invalid_coordinates`; non-numeric input gives 422 `invalid_request`; missing parameters give 422; an unknown path gives 404 with the `not_found` envelope. No stack traces or file paths appeared in any body.
+- Backend log lines were not captured for this record.
+
+### Limitations of this evidence
+
+- **No real browser was used.** The page's behavior in a browser and browser-enforced CORS were not observed. Frontend logic is covered by the Node harness tests, and CORS by header-level checks.
+- The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute).
+- No authentication and no rate limiting.
+- The `Dockerfile` is unused for this deployment and was not built in this phase.
+- `pip-audit` was not run.
+- The adapted model is unevaluated and contextual AI is deferred. Recommendations remain rules-based.
+- phase-d tasks 12 and 13 are BLOCKED. No research result exists.
 
 ## Premise corrections
 
@@ -65,20 +101,20 @@ GET /report?latitude=95&longitude=13.41 -> 422
 
 1. Terminal A (in `Silent-Signals`): `$env:SILENT_SIGNALS_CORS_ORIGINS="http://localhost:5500"; python -m uvicorn app.api:app --port 8000`
 2. Terminal B: `python -m http.server 5500 --directory frontend`
-3. To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. This browser step has not been observed.
+3. Production URLs are listed under Deployment status; this script is for local use. To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. This browser step has not been observed.
 4. Error case: `GET http://localhost:8000/report?latitude=95&longitude=13.41` returns 422 with `invalid_coordinates`.
 5. Script check: `python scripts/verify_deployment.py --backend-url http://localhost:8000 --frontend-url http://localhost:5500`
 
-## Files added and changed (from `git status --short`)
+## Files added and changed in the phase
 
-Modified (tracked):
+Modified:
 - `.gitignore`
 - `PROJECT_STATUS.md`
 - `README.md`
 - `app/api.py` (CORS wiring only)
 - `app/config.py` (`cors_origins` setting and parser)
 
-Added (untracked, to be committed by explicit path):
+Added (now committed and merged in PR #9):
 - `.env.example`, `DEPLOYMENT.md`, `render.yaml`, `HANDOFF.md`
 - `frontend/` (`index.html`, `styles.css`, `config.js`, `app.js`)
 - `scripts/verify_deployment.py`
@@ -94,9 +130,9 @@ The `Dockerfile` is unchanged, is not used for this deployment, and has not been
 | Decision | Owner | Action required |
 |---|---|---|
 | Accept no database | Operator | Confirm the project stays database-free; persistence would need a new approved requirement. |
-| Hosting plan | Operator | Choose Render `plan: free` (stops after inactivity, first request can take about a minute) or a paid plan. |
-| Frontend host | Operator | Choose Render static site or Vercel (Vercel needs no repo change beyond an optional `vercel.json`). |
-| Push and PR authorization | Operator | Explicitly approve pushing `feat/deployment-and-finalization` to `aisley22/Silent-Signals` and opening a PR. |
+| Hosting plan | Operator | Currently Render `plan: free` (stops after inactivity, first request can take about a minute). Decide whether to move to a paid plan. |
+| Frontend host | Operator | Decided in practice: Render static site (https://silent-signals-frontend.onrender.com). Vercel is not used. |
+| Push and PR authorization | Operator | Done. The branch was pushed and PR #9 was merged to `main`. |
 | Commit research files | Operator | Decide whether `adaption_pilot_training.jsonl`, `phase_d/`, `silent_signals_contextual_v1.jsonl` are committed. They are not staged now. |
 | Run `pip-audit` | Operator | Approve installing `pip-audit` in a throwaway venv outside the repo. Not run. |
 
@@ -104,11 +140,13 @@ The `Dockerfile` is unchanged, is not used for this deployment, and has not been
 
 | Task | Owner | Exact action required |
 |---|---|---|
-| 13.1 GitHub push and PR | Operator | Approve pushing the branch and opening a PR. |
-| 13.2 `pip-audit` | Operator | Approve a throwaway-venv install; `requirements.txt` is not changed without further approval. |
-| 13.3 Render deploy | Operator | Authorize Render to read the GitHub repo and create the Blueprint; share the Backend_URL. |
-| 13.4 Frontend deploy | Operator | After 13.3, confirm commit and push of `frontend/config.js` with the Backend_URL, then confirm the frontend deploy. |
-| 13.5 CORS variable | Operator | After 13.4, set `SILENT_SIGNALS_CORS_ORIGINS` to the Frontend_URL in the Render dashboard. |
-| 13.6 Live verification | Operator | Provide both URLs and authorize running `scripts/verify_deployment.py`; browser check and log lines become Deployment_Evidence. |
-| phase-d tasks 12 and 13 (13.7) | Operator | Decide whether and when to run the adapted-model evaluation. No result exists. |
-| Docker build check (13.8) | Operator | Make the Docker daemon available or approve a CI-based build check. Not attempted. |
+| Task | Status | Owner | Exact action required |
+|---|---|---|---|
+| 13.1 GitHub push and PR | Done (PR #9 merged) | n/a | None. |
+| 13.2 `pip-audit` | BLOCKED, not run | Operator | Approve a throwaway-venv install; `requirements.txt` is not changed without further approval. |
+| 13.3 Render deploy | Done | n/a | None. Backend_URL recorded above. |
+| 13.4 Frontend deploy | Done (`92ddd5d`) | n/a | None. Frontend_URL recorded above. |
+| 13.5 CORS variable | Done (set by the Operator) | n/a | None. |
+| 13.6 Live verification | Done at header level | n/a | Optional: open the Frontend_URL in a real browser, submit the sample coordinates and check the console for CORS errors. Not yet observed. |
+| phase-d tasks 12 and 13 (13.7) | BLOCKED | Operator | Decide whether and when to run the adapted-model evaluation. No result exists. |
+| Docker build check (13.8) | BLOCKED, not attempted | Operator | Make the Docker daemon available or approve a CI-based build check. |

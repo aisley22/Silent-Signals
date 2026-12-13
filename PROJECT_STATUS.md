@@ -10,7 +10,11 @@ Status of Silent Signals after Phases A, B and C. Everything below was checked a
 
 ## Deployment and finalization phase
 
-Work for this phase is on the branch `feat/deployment-and-finalization`, created from `main`. It is not committed, pushed or merged as of this update. **Deployment is pending operator authorization. Nothing has been deployed**: there is no Render account action, no backend URL, no frontend URL, and no deployment evidence.
+Work for this phase was done on the branch `feat/deployment-and-finalization` and merged to `main` as PR #9 (`5fb03f3`). The frontend `config.js` update (`92ddd5d`) followed.
+
+**Deployed on Render and verified at header level on 2026-12-13.** Backend: https://silent-signals-api-hlze.onrender.com. Frontend: https://silent-signals-frontend.onrender.com. The Operator set `SILENT_SIGNALS_CORS_ORIGINS` to the frontend URL in the Render dashboard. `scripts/verify_deployment.py` gave 5 PASS (exit 0). A preflight with the frontend origin returned 200 with the origin echoed, `GET, OPTIONS` allowed and no credentials header; a disallowed origin returned 400 with no allow-origin. `/report` for 52.52, 13.41 returned 200 with 24 hourly entries and 0 warnings in about 1.6 s. Invalid input returned the expected 422 and 404 envelopes without stack traces or paths. There is no database. Full evidence is in [HANDOFF.md](HANDOFF.md#deployment-evidence).
+
+Limits of this verification: no real browser was used, so the page in a browser and browser-enforced CORS were not observed (frontend logic is covered by the Node harness tests, CORS by header-level checks). The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was not run, the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
 
 What the phase added in the repository:
 
@@ -29,11 +33,11 @@ Test results observed at the checkpoint after the configuration and security tas
 
 No test count has been measured since that checkpoint. The full regression run (task 11.1) has not been done, so no final count for this phase is stated here. These runs made no request to Open-Meteo and did not set `RUN_LIVE_TESTS`.
 
+Done since the checkpoint above: the branch was pushed and merged (PR #9), the backend and frontend were deployed to Render, `SILENT_SIGNALS_CORS_ORIGINS` was set, and `scripts/verify_deployment.py` was run against production. The final regression counts are in [HANDOFF.md](HANDOFF.md).
+
 Not done in this phase and still pending:
 
-- Deployment to Render (backend and frontend), which needs the operator to authorize Render's access to the GitHub repository. Until then `frontend/config.js` has no backend URL, `SILENT_SIGNALS_CORS_ORIGINS` is not set anywhere, and `scripts/verify_deployment.py` has not been run against a live deployment.
-- Pushing the branch and opening a pull request, which needs the operator's approval.
-- The documentation tasks `README.md` and `DEPLOYMENT.md` were not complete when this section was written.
+- A check of the live page in a real browser.
 - A Docker build check, a dependency audit (`pip-audit`), and the phase D adapted-model evaluation.
 
 ## Summary

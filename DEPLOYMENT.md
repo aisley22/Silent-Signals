@@ -1,6 +1,8 @@
 # Silent Signals deployment runbook
 
-**Status: no deployment has been performed.** This document is a set of instructions for the Operator. No Render or Vercel resource has been created, so no Backend_URL or Frontend_URL exists yet. Every `<...>` placeholder below stands for a value you will read from the hosting dashboard after you complete the steps. Do not treat a deployment as successful until the connectivity check and browser check in [Verify the deployment](#verify-the-deployment) pass.
+**Status: deployed on Render and verified at header level on 2026-12-13.** Backend_URL: `https://silent-signals-api-hlze.onrender.com`. Frontend_URL: `https://silent-signals-frontend.onrender.com`. `SILENT_SIGNALS_CORS_ORIGINS` is set to the Frontend_URL in the Render dashboard (by the Operator; it is not stored in the repository). The evidence and its limits (no real browser was used) are in [HANDOFF.md](HANDOFF.md#deployment-evidence).
+
+The rest of this document is the generic runbook. Every `<...>` placeholder below stands for a value you read from the hosting dashboard when you repeat the steps, for example in a new environment. Do not treat a deployment as successful until the connectivity check and browser check in [Verify the deployment](#verify-the-deployment) pass.
 
 The repository ships these deployment files:
 
@@ -32,7 +34,7 @@ The backend reads these variables (see `app/config.py`). None is a secret; all a
 
 ## Deploy on Render
 
-These steps are for the Operator. Nothing here has been run.
+These steps are for the Operator. They were followed for the production deployment recorded above.
 
 1. **Authorize.** In the Render dashboard, connect your GitHub account and allow Render to read the repository that contains this project. `render.yaml` must be at the root of that repository.
 2. **Create the Blueprint.** In the dashboard choose New, then Blueprint. Select the repository and the branch you want to deploy. Render reads `render.yaml` and proposes two services. When prompted for `SILENT_SIGNALS_CORS_ORIGINS`, leave it blank for now (or enter a placeholder you will replace in step 7). Apply the Blueprint.
@@ -113,9 +115,15 @@ The first request after a stop can take about a minute on the free plan (the scr
 
 No automatic alerting is configured. The connectivity check is a manual check you run yourself. Render itself only watches `/health`.
 
+Command run against production on 2026-12-13 (5 PASS, exit 0):
+
+```powershell
+python scripts/verify_deployment.py --backend-url https://silent-signals-api-hlze.onrender.com --frontend-url https://silent-signals-frontend.onrender.com
+```
+
 ### Browser check
 
-Open the Frontend_URL, submit the sample coordinates, and confirm the report renders and the browser developer tools console shows no CORS error. Record the script output and this observation as deployment evidence, with no secret.
+Open the Frontend_URL, submit the sample coordinates, and confirm the report renders and the browser developer tools console shows no CORS error. Record the script output and this observation as deployment evidence, with no secret. This browser check has not been done for the production deployment (see [HANDOFF.md](HANDOFF.md#deployment-evidence)).
 
 ## Logs
 
