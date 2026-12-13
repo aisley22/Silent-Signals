@@ -1,6 +1,6 @@
 # Silent Signals deployment runbook
 
-**Status: deployed on Render and verified at header level on 2026-12-13.** Backend_URL: `https://silent-signals-api-hlze.onrender.com`. Frontend_URL: `https://silent-signals-frontend.onrender.com`. `SILENT_SIGNALS_CORS_ORIGINS` is set to the Frontend_URL in the Render dashboard (by the Operator; it is not stored in the repository). The evidence and its limits (no real browser was used) are in [HANDOFF.md](HANDOFF.md#deployment-evidence).
+**Status: deployed on Render and verified at header level on 2026-12-13.** Backend_URL: `https://silent-signals-api-hlze.onrender.com`. Frontend_URL: `https://silent-signals-frontend.onrender.com`. `SILENT_SIGNALS_CORS_ORIGINS` is set to the Frontend_URL in the Render dashboard (by the Operator; it is not stored in the repository). The evidence and its limits (including a manual real-browser check by the operator, not captured) are in [HANDOFF.md](HANDOFF.md#deployment-evidence).
 
 The rest of this document is the generic runbook. Every `<...>` placeholder below stands for a value you read from the hosting dashboard when you repeat the steps, for example in a new environment. Do not treat a deployment as successful until the connectivity check and browser check in [Verify the deployment](#verify-the-deployment) pass.
 
@@ -123,7 +123,7 @@ python scripts/verify_deployment.py --backend-url https://silent-signals-api-hlz
 
 ### Browser check
 
-Open the Frontend_URL, submit the sample coordinates, and confirm the report renders and the browser developer tools console shows no CORS error. Record the script output and this observation as deployment evidence, with no secret. This browser check has not been done for the production deployment (see [HANDOFF.md](HANDOFF.md#deployment-evidence)).
+Open the Frontend_URL, submit the sample coordinates, and confirm the report renders and the browser developer tools console shows no CORS error. Record the script output and this observation as deployment evidence, with no secret. For the production deployment the operator did this manually on 2026-12-13 and observed a successful report; no screenshot or console capture was recorded (see [HANDOFF.md](HANDOFF.md#deployment-evidence)).
 
 ## Logs
 

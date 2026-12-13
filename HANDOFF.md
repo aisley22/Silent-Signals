@@ -14,7 +14,7 @@ Branch `feat/deployment-and-finalization` was pushed and merged to `main` (PR #9
 | Deployed commit | Includes `92ddd5d` |
 | Database | None (not applicable) |
 
-Details are in [Deployment evidence](#deployment-evidence). The limits of that evidence are listed there too. In particular, no real browser was used.
+Details are in [Deployment evidence](#deployment-evidence). The limits of that evidence are listed there too. A real-browser check was observed manually by the operator; no screenshot or console/network capture was recorded.
 
 ## Deployment evidence
 
@@ -30,11 +30,12 @@ Observed on 2026-12-13 against the production URLs above. No secret is involved.
 - CORS preflight `OPTIONS /report` with the frontend origin: 200, allow-origin echoed, allow-methods `GET, OPTIONS`, no `Access-Control-Allow-Credentials`. With a disallowed origin: 400 and no allow-origin.
 - `GET /report?latitude=52.52&longitude=13.41`: 200, 24 hourly entries, 0 warnings, about 1.6 s.
 - Error handling: latitude 95 gives 422 `invalid_coordinates`; non-numeric input gives 422 `invalid_request`; missing parameters give 422; an unknown path gives 404 with the `not_found` envelope. No stack traces or file paths appeared in any body.
+- Real-browser check (observed manually by the operator, not captured): On 2026-12-13 the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console.
 - Backend log lines were not captured for this record.
 
 ### Limitations of this evidence
 
-- **No real browser was used.** The page's behavior in a browser and browser-enforced CORS were not observed. Frontend logic is covered by the Node harness tests, and CORS by header-level checks.
+- The real-browser check was manual and not recorded: no screenshot and no console or network capture exist. Backend logs were not captured either.
 - The backend is on the free plan, so cold starts apply (the first request after inactivity can take about a minute).
 - No authentication and no rate limiting.
 - The `Dockerfile` is unused for this deployment and was not built in this phase.
@@ -101,7 +102,7 @@ GET /report?latitude=95&longitude=13.41 -> 422
 
 1. Terminal A (in `Silent-Signals`): `$env:SILENT_SIGNALS_CORS_ORIGINS="http://localhost:5500"; python -m uvicorn app.api:app --port 8000`
 2. Terminal B: `python -m http.server 5500 --directory frontend`
-3. Production URLs are listed under Deployment status; this script is for local use. To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. This browser step has not been observed.
+3. Production URLs are listed under Deployment status; this script is for local use. To use the page in a browser, temporarily set `API_BASE_URL = "http://localhost:8000"` in `frontend/config.js` (revert before committing), then open `http://localhost:5500`, click "use sample location" (52.52, 13.41) and submit. (For production, the operator observed the same steps manually on 2026-12-13; see Deployment evidence.)
 4. Error case: `GET http://localhost:8000/report?latitude=95&longitude=13.41` returns 422 with `invalid_coordinates`.
 5. Script check: `python scripts/verify_deployment.py --backend-url http://localhost:8000 --frontend-url http://localhost:5500`
 
@@ -147,6 +148,6 @@ The `Dockerfile` is unchanged, is not used for this deployment, and has not been
 | 13.3 Render deploy | Done | n/a | None. Backend_URL recorded above. |
 | 13.4 Frontend deploy | Done (`92ddd5d`) | n/a | None. Frontend_URL recorded above. |
 | 13.5 CORS variable | Done (set by the Operator) | n/a | None. |
-| 13.6 Live verification | Done at header level | n/a | Optional: open the Frontend_URL in a real browser, submit the sample coordinates and check the console for CORS errors. Not yet observed. |
+| 13.6 Live verification | Done (header level and manual real-browser check by the operator) | n/a | None. No screenshot or console/network capture was recorded. |
 | phase-d tasks 12 and 13 (13.7) | BLOCKED | Operator | Decide whether and when to run the adapted-model evaluation. No result exists. |
 | Docker build check (13.8) | BLOCKED, not attempted | Operator | Make the Docker daemon available or approve a CI-based build check. |

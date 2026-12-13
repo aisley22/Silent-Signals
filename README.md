@@ -421,7 +421,7 @@ requirements-dev.txt    Runtime plus test dependencies
 - There is no caching or rate limiting. Each `/report` request makes two requests to Open-Meteo (weather and air quality).
 - All data comes from Open-Meteo. Check Open-Meteo's terms of use for your use case.
 - The API has no versioning.
-- The live deployment was checked with header-level requests only. No real browser was used, so the page in a browser and browser-enforced CORS were not observed. The free plan has cold starts.
+- The live deployment was checked with header-level requests. The operator also opened the live page in a real browser on 2026-12-13 and observed a successful report, but no screenshot or console capture was recorded. The free plan has cold starts.
 - The project has not been declared ready for production use. The checks that have not been done (for example registry deployment, TLS, load testing and authentication) are listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#not-verified).
 
 ## Further documents

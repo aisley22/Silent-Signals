@@ -14,7 +14,9 @@ Work for this phase was done on the branch `feat/deployment-and-finalization` an
 
 **Deployed on Render and verified at header level on 2026-12-13.** Backend: https://silent-signals-api-hlze.onrender.com. Frontend: https://silent-signals-frontend.onrender.com. The Operator set `SILENT_SIGNALS_CORS_ORIGINS` to the frontend URL in the Render dashboard. `scripts/verify_deployment.py` gave 5 PASS (exit 0). A preflight with the frontend origin returned 200 with the origin echoed, `GET, OPTIONS` allowed and no credentials header; a disallowed origin returned 400 with no allow-origin. `/report` for 52.52, 13.41 returned 200 with 24 hourly entries and 0 warnings in about 1.6 s. Invalid input returned the expected 422 and 404 envelopes without stack traces or paths. There is no database. Full evidence is in [HANDOFF.md](HANDOFF.md#deployment-evidence).
 
-Limits of this verification: no real browser was used, so the page in a browser and browser-enforced CORS were not observed (frontend logic is covered by the Node harness tests, CORS by header-level checks). The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was not run, the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
+Real-browser check, observed manually by the operator (not captured): On 2026-12-13 the operator opened https://silent-signals-frontend.onrender.com in a real browser and observed manually that the page loaded, "Use sample location" populated 52.52, 13.41, and submitting returned current conditions, recommendations and the 24-hour forecast. No screenshot or console/network capture was recorded, so browser-enforced CORS is evidenced by the successful result rather than by a captured console.
+
+Limits of this verification: backend logs were not captured. The backend is on the free plan with cold starts. There is no authentication or rate limiting. The `Dockerfile` is unused and unbuilt, `pip-audit` was not run, the adapted model is unevaluated, contextual AI is deferred, and phase-d tasks 12 and 13 are blocked. Production readiness is still not claimed.
 
 What the phase added in the repository:
 
@@ -37,7 +39,6 @@ Done since the checkpoint above: the branch was pushed and merged (PR #9), the b
 
 Not done in this phase and still pending:
 
-- A check of the live page in a real browser.
 - A Docker build check, a dependency audit (`pip-audit`), and the phase D adapted-model evaluation.
 
 ## Summary
