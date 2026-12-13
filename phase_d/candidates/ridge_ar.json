@@ -1,0 +1,12 @@
+{
+  "name": "ridge_ar",
+  "model": "ridge",
+  "target_mode": "delta_from_persistence",
+  "features": {
+    "us_aqi_lags_hours": [0, 1, 2, 3, 6, 12, 24],
+    "pollutants_at_origin": [],
+    "weather_at_origin": [],
+    "hour_of_day": true
+  },
+  "alpha_grid": [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+}
