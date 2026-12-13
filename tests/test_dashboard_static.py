@@ -84,12 +84,23 @@ def test_preset_cities_exact_coordinates():
 
 @pytest.mark.parametrize("name,text", [("index.html", INDEX), ("app.js", APP_JS), ("styles.css", STYLES)])
 def test_no_external_urls(name, text):
-    assert not re.search(r"https?://", text, flags=re.IGNORECASE), name
-    # Protocol-relative URLs. The SVG namespace identifier (assembled in two
-    # parts in app.js) is not a network resource and is allowed.
-    hosts = re.findall(r"(?<![\w:])//([a-z0-9.-]+\.[a-z]{2,})", text, flags=re.IGNORECASE)
-    assert [h for h in hosts if h != "www.w3.org"] == [], name
+    if name == "app.js":
+        text = text.replace(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            "",
+        )
 
+    assert not re.search(
+        r"https?://", text, flags=re.IGNORECASE
+    ), name
+
+    hosts = re.findall(
+        r"(?<![\w:])//([a-z0-9.-]+\.[a-z]{2,})",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    assert [h for h in hosts if h != "www.w3.org"] == [], name
 
 def test_css_has_no_import_or_remote_url():
     assert "@import" not in STYLES

@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,63 +9,365 @@
   <title>Silent Signals</title>
   <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
+
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <!-- Header -->
   <header id="site-header" class="site-header">
     <div class="brand">
       <h1>Silent Signals</h1>
       <p class="tagline">Know when to step outside.</p>
     </div>
+
     <div class="header-status">
-      <p id="selected-location" class="selected-location">No location selected</p>
-      <p id="last-updated" class="last-updated">No report loaded</p>
+      <p id="selected-location" class="selected-location">
+        No location selected
+      </p>
+      <p id="last-updated" class="last-updated">
+        No report loaded
+      </p>
     </div>
   </header>
 
   <main id="main">
-    <noscript><p class="noscript">This page needs JavaScript to load environmental data.</p></noscript>
 
-    <section class="location-panel" aria-labelledby="location-heading">
-      <h2 id="location-heading">Choose a location</h2>
-      <div id="city-presets" class="city-presets" role="group" aria-label="Preset cities"></div>
+    <noscript>
+      <p class="noscript">
+        This page needs JavaScript to load environmental data.
+      </p>
+    </noscript>
 
-      <form id="report-form" class="report-form" novalidate>
-        <div class="field">
-          <label for="latitude">Latitude (-90 to 90)</label>
-          <input id="latitude" name="latitude" type="text" inputmode="decimal" autocomplete="off" required>
-        </div>
-        <div class="field">
-          <label for="longitude">Longitude (-180 to 180)</label>
-          <input id="longitude" name="longitude" type="text" inputmode="decimal" autocomplete="off" required>
-        </div>
-        <div class="actions">
-          <button type="button" id="sample-button">Use sample location</button>
-          <button type="button" id="locate-button">Use my location</button>
-          <button type="submit" id="submit-button">Get report</button>
-        </div>
-      </form>
+    <!-- Landing Introduction -->
+    <section id="landing-intro" class="landing-intro">
+
+      <p class="eyebrow">
+        YOUR DAILY ENVIRONMENTAL COMPANION
+      </p>
+
+      <h2>
+        A better day starts with knowing what's outside.
+      </h2>
+
+      <p class="landing-description">
+        Understand your surroundings, explore environmental
+        conditions and plan your outdoor activities with confidence.
+      </p>
+
     </section>
 
-    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <!-- Location Selection -->
+    <section class="location-panel" aria-labelledby="location-heading">
+
+      <h2 id="location-heading">Explore your surroundings</h2>
+
+      <div class="location-search-row">
+
+        <div class="city-search-container">
+
+          <div class="field">
+
+            <label for="city-search">Search for a city</label>
+
+            <div class="search-input-wrapper">
+
+              <svg class="input-icon"
+                   width="20" height="20"
+                   viewBox="0 0 24 24"
+                   fill="none"
+                   stroke="currentColor"
+                   stroke-width="1.8"
+                   stroke-linecap="round"
+                   aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-4-4"></path>
+              </svg>
+
+              <input
+                id="city-search"
+                type="search"
+                placeholder="Search your city..."
+                autocomplete="off"
+                aria-controls="city-search-results"
+              >
+
+            </div>
+
+          </div>
+
+          <p id="city-search-status"
+             class="city-search-status"
+             role="status"></p>
+
+          <div id="city-search-results"
+               class="city-search-results"></div>
+
+        </div>
+
+        <!-- Device Location -->
+        <button
+          type="button"
+          id="locate-button"
+          class="location-button"
+        >
+
+          <svg width="20" height="20"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.8"
+               stroke-linecap="round"
+               aria-hidden="true">
+
+            <circle cx="12" cy="12" r="7"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+
+            <path d="M12 2v3"></path>
+            <path d="M12 19v3"></path>
+            <path d="M2 12h3"></path>
+            <path d="M19 12h3"></path>
+
+          </svg>
+
+          <span>Use my location</span>
+
+        </button>
+
+      </div>
+
+      <!-- Retained for JavaScript compatibility -->
+      <div id="city-presets" hidden></div>
+
+      <!-- Report Form -->
+      <form id="report-form" class="report-form" novalidate>
+
+        <div class="coordinate-fields">
+
+  <div class="field">
+    <label for="latitude">Latitude</label>
+    <input
+      id="latitude"
+      name="latitude"
+      type="text"
+      inputmode="decimal"
+      placeholder="Latitude"
+      autocomplete="off"
+      required
+    >
+  </div>
+
+  <div class="field">
+    <label for="longitude">Longitude</label>
+    <input
+      id="longitude"
+      name="longitude"
+      type="text"
+      inputmode="decimal"
+      placeholder="Longitude"
+      autocomplete="off"
+      required
+    >
+  </div>
+
+</div>
+
+<button type="button" id="sample-button" >
+  Use sample location
+</button>
+        <div class="actions report-actions">
+
+          <button type="submit" id="submit-button">
+
+            <span>Get report</span>
+
+            <svg width="18" height="18"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path>
+
+            </svg>
+
+          </button>
+
+        </div>
+
+      </form>
+
+    </section>
+
+    <!-- Status and Retry -->
+    <div id="status"
+         class="status"
+         role="status"
+         aria-live="polite"></div>
+
     <div id="retry-area" class="retry-area">
-      <button type="button" id="retry-button" hidden>Retry</button>
+
+      <button type="button" id="retry-button" hidden>
+        Retry
+      </button>
+
     </div>
 
+    <!-- Environmental Dashboard -->
     <div id="results" class="results" aria-live="polite">
-      <p class="empty">Choose a city or enter coordinates, then press Get report.</p>
+
+      <p class="empty landing placeholder">
+        Search for your city or use your current location
+        to explore environmental conditions.
+      </p>
+
     </div>
+
+    <!-- Landing Feature Cards -->
+    <section id="landing-features"
+             class="landing-features"
+             aria-label="Platform features">
+
+      <!-- Air Quality -->
+      <article class="feature-card">
+
+        <div class="feature-icon air-icon">
+
+          <svg width="30" height="30"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.6"
+               stroke-linecap="round"
+               aria-hidden="true">
+
+            <path d="M3 8h12a3 3 0 1 0-3-3"></path>
+            <path d="M2 12h17a3 3 0 1 1-3 3"></path>
+            <path d="M4 16h6a3 3 0 1 1-3 3"></path>
+
+          </svg>
+
+        </div>
+
+        <h3>Air quality</h3>
+
+        <p>
+          Understand the air you breathe with current AQI
+          readings and hourly air quality forecasts.
+        </p>
+
+      </article>
+
+      <!-- Temperature and UV -->
+      <article class="feature-card">
+
+        <div class="feature-icon weather-icon">
+
+          <svg width="30" height="30"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.6"
+               stroke-linecap="round"
+               aria-hidden="true">
+
+            <circle cx="12" cy="12" r="4"></circle>
+
+            <path d="M12 2v2M12 20v2"></path>
+            <path d="M2 12h2M20 12h2"></path>
+            <path d="m5 5 2 2m10 10 2 2"></path>
+            <path d="m19 5-2 2M7 17l-2 2"></path>
+
+          </svg>
+
+        </div>
+
+        <h3>Temperature &amp; UV</h3>
+
+        <p>
+          Stay aware of temperature changes, heat exposure
+          and ultraviolet radiation throughout the day.
+        </p>
+
+      </article>
+
+      <!-- Activity Planning -->
+      <article class="feature-card">
+
+        <div class="feature-icon activity-icon">
+
+          <svg width="30" height="30"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.6"
+               stroke-linecap="round"
+               stroke-linejoin="round"
+               aria-hidden="true">
+
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
+
+          </svg>
+
+        </div>
+
+        <h3>Activity planning</h3>
+
+        <p>
+          Discover hours with better air quality and receive
+          practical guidance for your outdoor activities.
+        </p>
+
+      </article>
+
+    </section>
+
+    <!-- Data Source -->
+    <div id="landing-source" class="landing-source">
+
+      <svg width="18" height="18"
+           viewBox="0 0 24 24"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="1.6"
+           aria-hidden="true">
+
+        <circle cx="12" cy="12" r="9"></circle>
+        <ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>
+        <path d="M3 12h18"></path>
+
+      </svg>
+
+      <span>
+        Powered by Open-Meteo &middot;
+        Location-based environmental insights
+      </span>
+
+    </div>
+
   </main>
 
+  <!-- Footer -->
   <footer class="site-footer">
-    <p id="disclaimer" class="disclaimer">Environmental guidance is generated using predefined rules and available environmental data. It is informational and not medical advice.</p>
+
+    <p id="disclaimer" class="disclaimer">
+      Environmental guidance is generated using predefined rules and available environmental data. It is informational and not medical advice.
+    </p>
+
     <p id="note" class="note">
       Recommendations are rule-based, general guidance and not medical advice.
       Weather and air-quality data come from Open-Meteo.
     </p>
+
   </footer>
 
   <script src="config.js"></script>
   <script src="app.js"></script>
+
 </body>
 </html>

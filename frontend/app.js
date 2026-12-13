@@ -886,11 +886,19 @@ function initApp(doc, options) {
   }
 
   function selectLocation(label, latitude, longitude) {
-    latInput.value = latitude;
-    lonInput.value = longitude;
-    showLabel(label);
-  }
-
+  latInput.value = latitude;
+  lonInput.value = longitude;
+  showLabel(label);
+}
+if (typeof d.addEventListener === "function") {
+  d.addEventListener("city-selected", function (event) {
+    selectLocation(
+      event.detail.label,
+      event.detail.latitude,
+      event.detail.longitude
+    );
+  });
+}
   if (presetsBox) {
     PRESET_CITIES.forEach(function (city) {
       var button = addElement(d, presetsBox, "button", city.name, "preset-button");
@@ -1106,3 +1114,262 @@ if (typeof module !== "undefined" && module.exports) {
     formatBrowserTime: formatBrowserTime
   };
 }
+
+// ==================================================
+// CITY SEARCH - OPEN-METEO GEOCODING
+// ==================================================
+
+(function initCitySearch() {
+  if (typeof document === "undefined") return;
+  var searchInput = document.getElementById("city-search");
+  var searchResults = document.getElementById("city-search-results");
+  var searchStatus = document.getElementById("city-search-status");
+  var latInput = document.getElementById("latitude");
+  var lonInput = document.getElementById("longitude");
+  var locationOutput = document.getElementById("selected-location");
+
+  if (!searchInput || !searchResults || !searchStatus ||
+      !latInput || !lonInput) {
+    return;
+  }
+
+  var searchTimer = null;
+  var searchController = null;
+  var searchVersion = 0;
+
+  function clearResults() {
+    searchResults.textContent = "";
+  }
+
+  function cancelSearch() {
+    searchVersion += 1;
+    clearTimeout(searchTimer);
+
+    if (searchController) {
+      searchController.abort();
+      searchController = null;
+    }
+  }
+
+  function selectCity(city, label) {
+  cancelSearch();
+
+  searchInput.value = label;
+
+  document.dispatchEvent(
+    new CustomEvent("city-selected", {
+      detail: {
+        label: label,
+        latitude: Number(city.latitude).toFixed(4),
+        longitude: Number(city.longitude).toFixed(4)
+      }
+    })
+  );
+
+  clearResults();
+  searchStatus.textContent = "";
+}
+  function displayCities(cities) {
+    clearResults();
+
+    var validCities = cities.filter(function (city) {
+      return city &&
+        typeof city.name === "string" &&
+        typeof city.latitude === "number" &&
+        typeof city.longitude === "number" &&
+        validateCoordinates(
+          city.latitude,
+          city.longitude
+        ).ok;
+    });
+
+    if (validCities.length === 0) {
+      searchStatus.textContent = "No matching cities found.";
+      return;
+    }
+
+    searchStatus.textContent = "";
+
+    validCities.forEach(function (city) {
+      var parts = [
+        city.name,
+        city.admin1,
+        city.country
+      ].filter(Boolean);
+
+      var label = parts.filter(function (part, index) {
+        return parts.indexOf(part) === index;
+      }).join(", ");
+
+      var button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "city-result";
+      button.textContent = label;
+
+      button.addEventListener("click", function () {
+        selectCity(city, label);
+      });
+
+      searchResults.appendChild(button);
+    });
+  }
+
+  async function searchCities(query, version) {
+    if (version !== searchVersion) {
+      return;
+    }
+
+    searchController = new AbortController();
+
+    var controller = searchController;
+
+    searchStatus.textContent = "Searching cities...";
+
+    var url =
+      "https://geocoding-api.open-meteo.com/v1/search" +
+      "?name=" + encodeURIComponent(query) +
+      "&count=6&language=en&format=json";
+
+    var timeout = setTimeout(function () {
+      controller.abort();
+    }, 10000);
+
+    try {
+      var response = await fetch(url, {
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        throw new Error("City search failed");
+      }
+
+      var data = await response.json();
+
+      if (version !== searchVersion) {
+        return;
+      }
+
+      displayCities(
+        Array.isArray(data.results) ? data.results : []
+      );
+
+    } catch (error) {
+      if (version !== searchVersion) {
+        return;
+      }
+
+      clearResults();
+
+      searchStatus.textContent =
+        error.name === "AbortError"
+          ? "City search timed out. Please try again."
+          : "Unable to search cities. Please try again.";
+
+    } finally {
+      clearTimeout(timeout);
+
+      if (searchController === controller) {
+        searchController = null;
+      }
+    }
+  }
+
+  searchInput.addEventListener("input", function () {
+    cancelSearch();
+    clearResults();
+
+    var query = searchInput.value.trim();
+
+    latInput.value = "";
+    lonInput.value = "";
+
+    latInput.dispatchEvent(
+      new Event("input", { bubbles: true })
+    );
+
+    if (locationOutput) {
+      locationOutput.textContent = "No location selected";
+    }
+
+    if (query.length < 2) {
+      searchStatus.textContent = "";
+      return;
+    }
+
+    searchStatus.textContent = "Searching cities...";
+
+    var version = searchVersion;
+
+    searchTimer = setTimeout(function () {
+      searchCities(query, version);
+    }, 350);
+  });
+
+  searchInput.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      cancelSearch();
+      clearResults();
+      searchStatus.textContent = "";
+    }
+  });
+
+  document.addEventListener("click", function (event) {
+    if (
+      event.target !== searchInput &&
+      !searchResults.contains(event.target)
+    ) {
+      cancelSearch();
+      clearResults();
+      searchStatus.textContent = "";
+    }
+  });
+
+  var locateButton = document.getElementById("locate-button");
+
+  if (locateButton) {
+    locateButton.addEventListener("click", function () {
+      cancelSearch();
+      searchInput.value = "";
+      clearResults();
+      searchStatus.textContent = "";
+    });
+  }
+
+})();
+// Hide landing content when the dashboard loads
+
+(function initLandingTransition() {
+  if (typeof document === "undefined" ||
+    typeof MutationObserver === "undefined") return;
+  var results = document.getElementById("results");
+
+  if (!results) return;
+
+  function updateLanding() {
+    var hasReport =
+      results.children.length > 0 &&
+      !results.querySelector(".empty");
+
+    [
+      "landing-intro",
+      "landing-features",
+      "landing-source"
+    ].forEach(function (id) {
+      var element = document.getElementById(id);
+
+      if (element) {
+        element.hidden = hasReport;
+      }
+    });
+  }
+
+  var observer = new MutationObserver(updateLanding);
+
+  observer.observe(results, {
+    childList: true,
+    subtree: true
+  });
+
+  updateLanding();
+})();

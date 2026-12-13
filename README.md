@@ -14,13 +14,14 @@ Hosted on Render. The first request may take longer due to free-tier cold starts
 
 ## Key features
 
-- City presets, custom coordinates and device geolocation
+- Dynamic city search using Open-Meteo Geocoding API
+- Custom coordinates and device geolocation
 - Current AQI and US AQI classification
 - Temperature and UV index monitoring
 - Interactive hourly AQI forecast
 - Best and worst forecast hours based on AQI
 - Outdoor activity guidance
-- Responsive environmental dashboard
+- Responsive environmental dashboard with a Botanical Editorial theme
 - Handling of missing readings and service failures
 
 ## Technology stack
@@ -229,7 +230,7 @@ python -m http.server 5500 --directory frontend
 Then:
 
 1. Edit `frontend/config.js` so it reads `const API_BASE_URL = "http://127.0.0.1:8000";`. The committed configuration points to the deployed Render backend. Restore the production URL before committing. `config.js` holds no secrets. A trailing slash in the value is ignored.
-2. Open `http://localhost:5500` in a browser. Enter coordinates, or press the sample-location button (52.52, 13.41), and submit.
+2. Open `http://localhost:5500` in a browser. Search for a city, use your current location, or enter coordinates manually, then select Get report.
 
 The origin in `SILENT_SIGNALS_CORS_ORIGINS` must match the address in the browser exactly (scheme, host and port), so `http://localhost:5500` and `http://127.0.0.1:5500` are different origins. Do not commit a local `API_BASE_URL` change you only made for a rehearsal.
 
@@ -446,6 +447,7 @@ requirements-dev.txt    Runtime plus test dependencies
 - The API has no versioning.
 - The live deployment was checked with header-level requests. The operator also opened the live page in a real browser on 2026-12-13 and observed a successful report, but no screenshot or console capture was recorded. The free plan has cold starts.
 - The project has not been declared ready for production use. The checks that have not been done (for example registry deployment, TLS, load testing and authentication) are listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#not-verified).
+- City search sends the entered city name to the Open-Meteo Geocoding API. Device geolocation requires browser permission.
 
 ## Further documents
 
