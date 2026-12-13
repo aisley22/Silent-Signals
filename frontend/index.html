@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Silent Signals</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>Silent Signals</h1>
+    <p>Enter a location to see current air quality, temperature and UV conditions with simple guidance.</p>
+
+    <form id="report-form" novalidate>
+      <div class="field">
+        <label for="latitude">Latitude (-90 to 90)</label>
+        <input id="latitude" name="latitude" type="text" inputmode="decimal" autocomplete="off" required>
+      </div>
+      <div class="field">
+        <label for="longitude">Longitude (-180 to 180)</label>
+        <input id="longitude" name="longitude" type="text" inputmode="decimal" autocomplete="off" required>
+      </div>
+      <div class="actions">
+        <button type="button" id="sample-button">Use sample location</button>
+        <button type="submit" id="submit-button">Get report</button>
+      </div>
+    </form>
+
+    <div id="results" class="results" aria-live="polite"></div>
+
+    <p id="note" class="note">
+      Recommendations are rule-based, general guidance and not medical advice.
+      Weather and air-quality data come from Open-Meteo.
+    </p>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+/* Silent Signals frontend styles. No external fonts, icons, or images. */
+
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1a1f26;
+  --muted: #4a5360;
+  --border: #c5ccd6;
+  --accent: #0b5cad;
+  --accent-text: #ffffff;
+  --focus: #b35c00;
+  --error-bg: #fdecea;
+  --error-text: #8a1c14;
+  --error-border: #c62828;
+  --empty-bg: #eef1f5;
+  --warn-bg: #fff4d6;
+  --warn-text: #5c3d00;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+.note,
+small {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.375rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button[type="button"] {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+button:disabled {
+  background: var(--border);
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Results region */
+#results,
+[aria-live] {
+  margin-top: 1rem;
+}
+
+.card,
+#results > section {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+/* State classes */
+.loading,
+.error,
+.empty {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.loading {
+  background: var(--surface);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.error {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border-color: var(--error-border);
+  font-weight: 600;
+}
+
+.empty {
+  background: var(--empty-bg);
+  color: var(--muted);
+}
+
+.warnings {
+  margin: 0.5rem 0;
+  padding: 0.5rem 1rem 0.5rem 2rem;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-radius: 0.375rem;
+}
+
+/* Hourly table */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--empty-bg);
+  color: var(--text);
+}
+
+/* Wider screens: lay the two coordinate inputs side by side */
+@media (min-width: 40rem) {
+  body {
+    padding: 2rem;
+  }
+
+  form {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+
+  form button {
+    align-self: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
